@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>TJA Tools</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link href="https://fonts.googleapis.com/css2?family=Roboto&family=Zen+Kaku+Gothic+New&display=swap" rel="stylesheet">
+    </head>
+    <body>
+        <section class="pane-left">
+            <div class="area is-titled area-editor">
+                <h2 class="title" data-i18n="editor.title">
+                    Editor (Drag and drop or <label for="tja-file">choose</label> a .TJA file)
+                </h2>
+                <div class="controls">
+                    <input type="file" id="tja-file" accept=".tja, .txt, .zip">
+                    <div id="zip-file-selector" class="zip-file-selector" style="display: none;">
+                        <label data-i18n="editor.zip.select">
+                            Select TJA file from ZIP:
+                        </label>
+                        <select id="zip-tja-select" class="zip-tja-select">
+                            <option value="">-- Select a TJA file --</option>
+                        </select>
+                        <button id="load-zip-tja" class="load-zip-tja" data-i18n="editor.zip.load">
+                            Load Selected
+                        </button>
+                        <button id="cancel-zip" class="cancel-zip" data-i18n="editor.zip.cancel">
+                            Cancel
+                        </button>
+                    </div>
+                    <br />
+                    <div style="float:left">
+                        <label data-i18n="editor.encoding">Encoding:</label>
+                        <label><input id="charset-auto" type="radio" name="charset" checked><span data-i18n="editor.encoding.auto">Auto</span><span class="charset-auto-detected"></span></label>
+                        <label><input id="charset-utf-8" type="radio" name="charset">UTF-8</label>
+                        <label><input id="charset-shift-jis" type="radio" name="charset">Shift-JIS</label>
+                        <label><input id="charset-gb18030" type="radio" name="charset">GB18030</label>
+                    </div>
+                    <div style="float:right">
+                        <button id="download_button" data-i18n="editor.download">Download</button>
+                        <button id="copy_button" data-i18n="editor.copy">Copy</button>
+                        <label><input id="editor-live" type="checkbox" checked><span data-i18n="editor.live">Live-editing</span></label>
+                        <button class="editor-process" data-i18n="editor.process">Process</button>
+                    </div>
+                </div>
+                <div class="content">
+                    <textarea id="textarea" class="input" lang="en"></textarea>
+                </div>
+            </div>
+            <div class="area is-titled area-errors">
+                <h2 class="title" data-i18n="errors.title">Errors</h2>
+                <div class="content">
+                    <div class="errors"></div>
+                </div>
+            </div>
+        </section>
+        <section class="pane-right">
+            <div class="area area-controls">
+                <div class="controls-diff" style="float:left">
+                </div>
+                <div class="controls-page" style="float:right">
+                    <span class="action btn-unique" data-i18n="controls.unique">Generate <code>uniqueID.json</code></span>
+                    <span class="action btn-download" data-i18n="controls.download">Download as image</span>
+                    <span class="button btn-page-preview" data-value='preview' data-i18n="controls.preview">Preview</span>
+                    <span class="button btn-page-statistics" data-value='statistics' data-i18n="controls.statistics">Statistics</span>
+                </div>
+                <br />
+                <div class="controls">
+                    <label><input id="auto-scroll-to-bottom" type="checkbox"><span data-i18n="controls.autoscroll">Auto scroll-to-bottom</span></label>
+                    <label><input id="embed-donscore" type="checkbox" checked><span data-i18n="controls.embed">Embed Donscore notation</span></label>
+                </div>
+            </div>
+            <div id="area-pages" class="area area-pages">
+                <div class="page page-preview"></div>
+                <div class="page page-statistics">
+                    <h3 data-i18n="stats.title">Statistics</h3>
+					<div class="download-donscore">
+                        <span class="button" data-i18n="stats.save">Save Donscore notation</span>
+					</div>
+                    <h4 data-i18n="stats.difficulty">Difficulty</h4>
+                    <p><code class="stat-level"></code></p>
+                    <h4 data-i18n="stats.branch">Branch</h4>
+					<div class="controls-branch">
+                        <span class="is-hidden button btn-branch-n" data-i18n="stats.branch.normal" data-value='N'>Normal</span>
+                        <span class="is-hidden button btn-branch-e" data-i18n="stats.branch.professional" data-value='E'>Professional</span>
+                        <span class="is-hidden button btn-branch-m" data-i18n="stats.branch.master" data-value='M'>Master</span>
+					</div>
+                    <h4 data-i18n="stats.combo">Max Combo</h4>
+                    <p><code class="stat-total-combo"></code></p>
+                    <h4 data-i18n="stats.score">Score</h4>
+					<div class="controls-score-system">
+					<p>
+					<label><input type="radio" class="radio" name="scoreSystem" value="CS" checked>AC15+<span data-i18n="stats.score.shinuchi">Shin-uchi</span></label>
+                    <label><input type="radio" class="radio" name="scoreSystem" value="AC16Old">AC15+AC16</label>
+					</p>
+					<p>
+                    <label><input type="radio" class="radio" name="gogoFloor" value="AC15" checked>AC15</label>
+                    <label><input type="radio" class="radio" name="gogoFloor" value="RC">RC</label>
+					</p>
+					<p>
+                    <label><input type="radio" class="radio" name="calcMode" value="fromFile" checked><span data-i18n="stats.score.from_file">From TJA file</span></label>
+                    <label><input type="radio" class="radio" name="calcMode" value="predict"><span data-i18n="stats.score.calculate">Calculate: </span>SCOREINIT:<code class="stat-scoreinit"></code> SCOREDIFF:<code class="stat-scorediff"></code></label>
+					</p>
+					</div>
+                    <p><code class="stat-max-score"></code></p>
+					<p><code class="stat-max-score2"></code></p>
+					<h4>BPM</h4>
+                    <p><code class="stat-bpm"></code></p>
+                    <h4 data-i18n="stats.notes.ratio">Ratio of Notes</h4>
+                    <p>
+                        <span class="is-color-don">
+							<span data-i18n="stats.notes.don">Don</span> <code class="stat-don-small"></code> + <span class="is-size-big"><span data-i18n="stats.notes.don_big">DON</span> <code class="stat-don-big"></code></span>
+                        </span>
+                        /
+                        <span class="is-color-kat">
+							<span data-i18n="stats.notes.ka">Ka</span> <code class="stat-kat-small"></code> + <span class="is-size-big"><span data-i18n="stats.notes.ka_big">KA</span> <code class="stat-kat-big"></code></span>
+                        </span>
+                        /
+                        <span class="is-size-big is-color-kadon">
+                            <code class="stat-kadon"></code> <span data-i18n="stats.notes.kadon">KADON</span>
+                        </span>
+                        =
+                        <code class="is-color-don stat-don"></code>
+                        /
+                        <code class="is-color-kat stat-kat"></code>
+                        /
+                        <code class="is-color-kadon stat-kadon"></code>
+                        (<code class="is-color-don stat-don-ratio"></code>
+                        /
+                        <code class="is-color-kat stat-kat-ratio"></code>
+                        /
+                        <code class="is-color-kadon stat-kadon-ratio"></code>)
+                    </p>
+                    <h4 data-i18n="stats.adlibs">ADLibs Mines</h4>
+                    <p>
+                        <span class="is-color-adlib">
+							<code class="stat-adlib"></code> <span data-i18n="stats.adlib">ADLibs</span>
+                        </span>
+                        /
+                        <span class="is-color-mine">
+                            <code class="stat-mine"></code> <span data-i18n="stats.mine">Mines</span>
+                        </span>
+                    </p>
+                    <h4 data-i18n="stats.density">Average Density</h4>
+                    <p>
+					<code class="stat-density"></code> <span data-i18n="stats.density.unit">hit/s</span> (<span data-i18n="stats.density.time">in</span> <code class="stat-length"></code><span data-i18n="stats.density.seconds">s</span> = <code class="stat-formatted-length"></code>)
+                    </p>
+					<div class="renda-head">
+                        <h4 data-i18n="stats.drumrolls">Drumrolls</h4>
+                        <button class="renda-text-copy" data-i18n="stats.copy">Copy (Japanese)</span></button>
+					</div>
+                    <p>
+                        <code class="stat-renda"></code> = <code class="stat-renda-total"></code>
+                    </p>
+                    <h4 data-i18n="stats.balloons">Balloons</h4>
+                    <p><code class="stat-balloon"></code></p>
+                    <h3 data-i18n="stats.graph">Density Graph</h3>
+                    <div class="stat-graph-container"><svg class="stat-graph"></svg></div>
+                </div>
+            </div>
+        </section>
+        <div class="area area-footer">
+            <a class="source-repo" href="https://github.com/WHMHammer/tja-tools" target="_blank"><!-- default URL to replace in GitHub action. Please keep this URL the same as the URL in the GitHub action -->
+                <img src="https://github.githubassets.com/pinned-octocat.svg">
+                <label data-i18n="footer.source">Source Repo</label>
+            </a>
+            <hr />
+            <span class="controls-locale">
+                <label><input type="radio" name="locale" data-value='en' checked>English</label>
+                <label><input type="radio" name="locale" data-value='ja'>日本語</label>
+                <label><input type="radio" name="locale" data-value='zh-cn'>简体中文</label>
+            </span>
+        </div>
+    </body>
+</html>

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>MiniTaiko 参数调节器（临时）</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: #1b1b1f;
+      color: #e8e2d8;
+      padding: 14px;
+      min-height: 100vh;
+    }
+
+    h1 { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+
+    .hint { font-size: 0.78rem; color: #a49a8c; margin-bottom: 10px; line-height: 1.5; }
+    .hint b { color: #f0c469; }
+
+    .wrap { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+
+    .stage {
+      background: #101013;
+      border: 1px solid #3a3630;
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    canvas { display: block; image-rendering: auto; }
+
+    .panel {
+      flex: 1;
+      min-width: 330px;
+      max-width: 430px;
+      background: #232327;
+      border: 1px solid #3a3630;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .panel h2 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #8d8578;
+      margin: 2px 0 6px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .row:hover { background: #2c2c31; }
+
+    .row.active {
+      background: #3d3419;
+      outline: 1px solid #f0c469;
+    }
+
+    .row .k { flex: 1; color: #bdb4a6; }
+
+    .row .v {
+      font-family: 'Consolas', monospace;
+      font-weight: 700;
+      color: #f0c469;
+      min-width: 74px;
+      text-align: right;
+    }
+
+    .row .d {
+      font-family: 'Consolas', monospace;
+      color: #5f594f;
+      font-size: 0.72rem;
+      min-width: 56px;
+      text-align: right;
+    }
+
+    .sep { height: 1px; background: #3a3630; margin: 8px 0; }
+
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+    button {
+      font: inherit;
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid #4a443b;
+      background: #2e2e33;
+      color: #e8e2d8;
+      cursor: pointer;
+    }
+
+    button:hover { background: #3a3a40; }
+    button.primary { background: #c17f59; border-color: #c17f59; color: #fff; font-weight: 700; }
+
+    textarea {
+      width: 100%;
+      height: 130px;
+      margin-top: 8px;
+      font-family: 'Consolas', monospace;
+      font-size: 0.74rem;
+      background: #17171a;
+      color: #cfc7b8;
+      border: 1px solid #3a3630;
+      border-radius: 6px;
+      padding: 7px;
+      resize: vertical;
+    }
+
+    .ok { color: #7dd87d; }
+    .bad { color: #e07a7a; }
+  </style>
+</head>
+
+<body>
+  <h1>MiniTaiko / 总连击数 参数调节器（临时页面）</h1>
+  <div class="hint">
+    <b>↑ / ↓</b> 选参数　<b>← / →</b> 调整（按住 Shift = ×10，按住 Alt = ×0.1）<br />
+    数字连击值也可调，实时看效果。调好后点 <b>导出参数</b> 把文本发我。
+  </div>
+
+  <div class="wrap">
+    <div class="stage">
+      <canvas id="cv" width="900" height="420"></canvas>
+    </div>
+
+    <div class="panel">
+      <h2>参数（↑↓ 选择，←→ 调整）</h2>
+      <div id="rows"></div>
+
+      <div class="btns">
+        <button id="btnReset">全部复位</button>
+        <button id="btnReload">重载素材</button>
+        <button class="primary" id="btnExport">导出参数</button>
+      </div>
+
+      <textarea id="out" readonly placeholder="点「导出参数」后这里会出现可复制的文本"></textarea>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ============ 素材 ============ */
+      const SRC = {
+        drum: 'img/Combo/MiniTaiko.png',
+        number: 'img/Combo/Combo_Number.png',
+        text: 'img/Combo/Combo_MiniText.png',
+        course: 'img/Combo/CourseSymbol.png'
+      };
+      const img = {};
+      function loadAll() {
+        Object.keys(SRC).forEach(k => {
+          const i = new Image();
+          i.onload = draw;
+          i.onerror = () => console.warn('素材缺失：' + SRC[k]);
+          i.src = SRC[k] + '?t=' + Date.now();
+          img[k] = i;
+        });
+      }
+
+      /* ============ 参数定义 ============ */
+      /* 每个参数：key / 中文名 / 默认值 / 步长 / 最小 / 最大
+         这些 key 与 index.html 里 paintComboBadge 的几何含义一一对应，
+         你调完我直接把值搬过去。 */
+      const DEFS = [
+        { k: 'comboCount', name: '连击数（4 位数字）', v: 1353, step: 1, min: 0, max: 999999, int: true },
+        { k: 'courseValue', name: '难度徽章 0-4', v: 4, step: 1, min: 0, max: 4, int: true },
+
+        { sep: '标题栏 / 鼓' },
+        { k: 'bandH', name: '标题栏高度', v: 340, step: 4, min: 120, max: 700 },
+        { k: 'drumH', name: '鼓：高度', v: 304, step: 4, min: 60, max: 700 },
+        { k: 'drumInset', name: '鼓：四边裁切比例', v: 0, step: 0.01, min: 0, max: 0.45 },
+        { k: 'drumCenterY', name: '鼓：中心 Y', v: 170, step: 2, min: 0, max: 700 },
+        { k: 'drumRightGap', name: '鼓：右边距', v: 18, step: 2, min: -200, max: 400 },
+
+        { sep: '数字' },
+        { k: 'digitRatio', name: '数字：高 / 鼓高', v: 0.50, step: 0.01, min: 0.05, max: 1.4 },
+        { k: 'digitSpan', name: '数字：整排宽 / 鼓宽', v: 0.94, step: 0.01, min: 0.2, max: 2.0 },
+        { k: 'digitAdvance', name: '数字：字距系数', v: 0.94, step: 0.01, min: 0.5, max: 1.3 },
+        { k: 'digitTopRatio', name: '数字：顶边 / 鼓高', v: 0.30, step: 0.01, min: -0.2, max: 0.9 },
+        { k: 'digitInsetY', name: '数字：图集上下裁切', v: 0.06, step: 0.01, min: 0, max: 0.3 },
+
+        { sep: '「コンボ」文字（Combo_MiniText.png）' },
+        { k: 'textSpan', name: '文字：宽 / 鼓宽（0=隐藏）', v: 0.62, step: 0.01, min: 0, max: 2.0 },
+        { k: 'textGap', name: '文字：与数字底边的间距', v: 8, step: 1, min: -120, max: 200 },
+
+        { sep: '难度徽章（CourseSymbol.png）' },
+        { k: 'symRatio', name: '徽章：高 / 鼓高', v: 0.40, step: 0.01, min: 0, max: 1.5 },
+        { k: 'symTopRatio', name: '徽章：顶边 / 鼓高', v: 0.52, step: 0.01, min: -0.3, max: 1.2 }
+      ];
+
+      const P = {};
+      DEFS.forEach(d => { if (!d.sep) P[d.k] = d.v; });
+      const params = DEFS.filter(d => !d.sep);
+
+      let sel = 0;                  // 当前选中的参数下标
+
+      /* ============ 画布 ============ */
+      const cv = document.getElementById('cv');
+      const ctx = cv.getContext('2d');
+
+      function fmt(n) {
+        if (typeof n !== 'number') return String(n);
+        if (Number.isInteger(n)) return String(n);
+        return n.toFixed(2);
+      }
+
+      function draw() {
+        const W = cv.width, H = cv.height;
+        ctx.clearRect(0, 0, W, H);
+
+        /* 背景 + 标题栏辅助线（bandH 从顶部量起） */
+        const bandH = P.bandH;
+        const scale = Math.min(1, (H - 20) / Math.max(bandH, 1));
+        ctx.save();
+        ctx.fillStyle = '#151515';
+        ctx.fillRect(0, 0, W, H);
+
+        /* 标题栏范围提示 */
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.fillRect(0, 0, W, bandH * scale + 10);
+        ctx.strokeStyle = 'rgba(240,196,105,0.45)';
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, bandH * scale + 10);
+        ctx.lineTo(W, bandH * scale + 10);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#8d8578';
+        ctx.font = '11px Consolas, monospace';
+        ctx.fillText('标题栏底部 y=' + Math.round(bandH), 6, bandH * scale + 24);
+
+        /* 以 bandH 为逻辑高度做等比例缩放，方便直接量像素 */
+        ctx.translate(0, 10);
+        ctx.scale(scale, scale);
+        const logicalW = W / scale;
+
+        /* 居中横向：面板右缘 = logicalW - P.drumRightGap */
+        const band = { w: logicalW, h: bandH };
+
+        const drum = img.drum;
+        const hasDrum = drum && drum.complete && drum.naturalWidth > 0 && drum.naturalHeight > 0;
+
+        /* ---------- 1) 先算尺寸（顺序与 index.html 的 paintComboBadge 完全一致） ---------- */
+        let drumH = P.drumH;
+        let drumW = hasDrum ? drumH * drum.naturalWidth / drum.naturalHeight : drumH * 0.9;
+        const maxRowLimit = Math.max(120, logicalW - P.drumRightGap - 8);
+
+        const atlas = img.number;
+        const hasAtlas = atlas && atlas.complete && atlas.naturalWidth > 0 && atlas.naturalHeight > 0;
+        const text = String(Math.max(0, Math.round(P.comboCount)));
+        const GL = 10;
+        const glyphAspect = hasAtlas ? (atlas.naturalWidth / GL) / atlas.naturalHeight : 0.85;
+
+        let digitH = drumH * P.digitRatio;
+        let digitW = digitH * glyphAspect;
+        const rowW = () => digitW + digitW * P.digitAdvance * Math.max(0, text.length - 1);
+
+        /* 数字整排不超过 min(鼓宽 × digitSpan, 横向可用空间) */
+        const maxDrumW = Math.min(drumW * P.digitSpan, maxRowLimit);
+        if (rowW() > maxDrumW && rowW() > 0) {
+          const k = maxDrumW / rowW();
+          digitW *= k; digitH *= k;
+        }
+
+        /* 鼓面也不能比可用横向空间宽 */
+        if (drumW > maxRowLimit) {
+          const k = maxRowLimit / drumW;
+          drumW *= k; drumH *= k;
+        }
+        const rawDrumW = drumW;
+        if (rawDrumW > 0) {
+          drumW = Math.min(drumW, Math.max(rowW() / P.digitSpan, 120));
+          drumH = drumH * (drumW / rawDrumW);
+        }
+        if (rowW() > drumW * P.digitSpan && drumW > 0) {
+          const k = (drumW * P.digitSpan) / rowW();
+          digitW *= k; digitH *= k;
+        }
+
+        /* 位置 */
+        const drumX = band.w - P.drumRightGap - drumW;
+        const drumY = P.drumCenterY - drumH / 2;
+        const drumCX = drumX + drumW / 2;
+
+        /* ---------- 2) 鼓（最底层） ---------- */
+        if (hasDrum) {
+          const ins = P.drumInset;
+          const sx = drum.naturalWidth * ins, sy = drum.naturalHeight * ins;
+          const sw = drum.naturalWidth - sx * 2, sh = drum.naturalHeight - sy * 2;
+          ctx.drawImage(drum, sx, sy, sw, sh, drumX, drumY, drumW, drumH);
+        } else {
+          ctx.beginPath();
+          ctx.arc(drumCX, P.drumCenterY, drumH / 2, 0, Math.PI * 2);
+          ctx.fillStyle = '#e6d3ae';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#1a1208';
+          ctx.stroke();
+        }
+
+        /* ---------- 3) 数字 ---------- */
+        /* 与 index.html 一致：digitTopRatio 指「数字块中心」在鼓高上的比例 */
+        const digitTop = drumY + drumH * P.digitTopRatio - digitH / 2;
+        const rowWNow = rowW();
+        const startX = drumCX - rowWNow / 2;
+
+        if (hasAtlas) {
+          const glyphW = atlas.naturalWidth / GL;
+          const adv = digitW * P.digitAdvance;
+          ctx.shadowColor = 'rgba(0,0,0,0.45)';
+          ctx.shadowBlur = Math.max(4, digitH * 0.10);
+          ctx.shadowOffsetY = Math.max(1, digitH * 0.02);
+          const iy = atlas.naturalHeight * P.digitInsetY;
+          const ih = atlas.naturalHeight - iy * 2;
+          for (let i = 0; i < text.length; i++) {
+            const d = text.charCodeAt(i) - 48;
+            if (d < 0 || d > 9) continue;
+            ctx.drawImage(atlas, d * glyphW, iy, glyphW, ih,
+              startX + i * adv, digitTop, digitW, digitH);
+          }
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+        }
+
+        /* 「コンボ」文字：真实素材 Combo_MiniText.png（134×47），宽度按鼓宽比例 */
+        const txt = img.text;
+        const hasTxt = txt && txt.complete && txt.naturalWidth > 0 && txt.naturalHeight > 0;
+        let textRect = null;
+        if (hasTxt && P.textSpan > 0) {
+          const tw = drumW * P.textSpan;
+          const th = tw * txt.naturalHeight / txt.naturalWidth;
+          const tx = drumCX - tw / 2;
+          const ty = digitTop + digitH + P.textGap;
+          textRect = { x: tx, y: ty, w: tw, h: th };
+          ctx.drawImage(txt, tx, ty, tw, th);
+        }
+
+        /* 难度徽章 */
+        const cs = img.course;
+        const hasCs = cs && cs.complete && cs.naturalWidth > 0 && cs.naturalHeight > 0;
+        let symRect = null;
+        if (hasCs && P.symRatio > 0) {
+          const rows = 5;
+          const srcRowH = cs.naturalHeight / rows;
+          const symH = drumH * P.symRatio;
+          const symW = symH * cs.naturalWidth / srcRowH;
+          const symX = drumCX - symW / 2;
+          const symY = drumY + drumH * P.symTopRatio;
+          symRect = { x: symX, y: symY, w: symW, h: symH };
+          ctx.drawImage(cs, 0, P.courseValue * srcRowH, cs.naturalWidth, srcRowH,
+            symX, symY, symW, symH);
+        }
+
+        ctx.restore();
+
+        /* 叠加读数 */
+        ctx.fillStyle = 'rgba(0,0,0,0.62)';
+        ctx.fillRect(0, 0, 320, 86);
+        ctx.fillStyle = '#f0c469';
+        ctx.font = '12px Consolas, monospace';
+        const L = [
+          `鼓 ${drumW.toFixed(0)}×${drumH.toFixed(0)}  @x${drumX.toFixed(0)} y${drumY.toFixed(0)}`,
+          `数字 ${digitW.toFixed(0)}×${digitH.toFixed(0)}  整排 ${rowWNow.toFixed(0)}`,
+          `数字底边 y=${(digitTop + digitH).toFixed(0)}  鼓底 y=${(drumY + drumH).toFixed(0)}`,
+          `标题栏底 y=${Math.round(bandH)}`,
+          textRect ? `文字 ${textRect.w.toFixed(0)}×${textRect.h.toFixed(0)}  底边 y=${(textRect.y + textRect.h).toFixed(0)}` : '文字 关闭',
+          symRect ? `徽章 ${symRect.w.toFixed(0)}×${symRect.h.toFixed(0)}  底边 y=${(symRect.y + symRect.h).toFixed(0)}` : '徽章 关闭'
+        ];
+        L.forEach((s, i) => ctx.fillText(s, 6, 14 + i * 13));
+      }
+
+      /* ============ 参数列表 UI ============ */
+      const rowsEl = document.getElementById('rows');
+
+      function buildRows() {
+        rowsEl.innerHTML = '';
+        DEFS.forEach((d) => {
+          if (d.sep) {
+            const t = document.createElement('h2');
+            t.textContent = d.sep;
+            rowsEl.appendChild(t);
+            return;
+          }
+          const idx = params.indexOf(d);
+          const r = document.createElement('div');
+          r.className = 'row' + (idx === sel ? ' active' : '');
+          r.dataset.idx = idx;
+          r.innerHTML = `<span class="k">${d.name}</span>` +
+            `<span class="v" id="v-${d.k}">${fmt(P[d.k])}</span>` +
+            `<span class="d">${fmt(d.v)}</span>`;
+          r.addEventListener('click', () => { sel = idx; refresh(); });
+          rowsEl.appendChild(r);
+        });
+        refreshList();
+      }
+
+      function refreshList() {
+        Array.from(rowsEl.querySelectorAll('.row')).forEach(r => {
+          r.classList.toggle('active', Number(r.dataset.idx) === sel);
+        });
+        params.forEach(d => {
+          const el = document.getElementById('v-' + d.k);
+          if (el) el.textContent = fmt(P[d.k]);
+        });
+      }
+
+      function refresh() {
+        refreshList();
+        draw();
+      }
+
+      function clamp(d, v) {
+        if (d.int) v = Math.round(v);
+        return Math.max(d.min, Math.min(d.max, v));
+      }
+
+      function nudge(dir, mult) {
+        const d = params[sel];
+        if (!d) return;
+        const step = d.step * mult;
+        const v = P[d.k] + dir * step;
+        P[d.k] = clamp(d, v);
+        refresh();
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+        if (keys.indexOf(e.key) === -1) return;
+        /* 焦点在文本框/按钮里时不抢方向键 */
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        e.preventDefault();
+        const mult = e.shiftKey ? 10 : (e.altKey ? 0.1 : 1);
+        if (e.key === 'ArrowUp') { sel = (sel - 1 + params.length) % params.length; refresh(); }
+        else if (e.key === 'ArrowDown') { sel = (sel + 1) % params.length; refresh(); }
+        else if (e.key === 'ArrowLeft') nudge(-1, mult);
+        else if (e.key === 'ArrowRight') nudge(1, mult);
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        params.forEach(d => { P[d.k] = d.v; });
+        refresh();
+      });
+      document.getElementById('btnReload').addEventListener('click', () => {
+        loadAll();
+      });
+      document.getElementById('btnExport').addEventListener('click', () => {
+        const lines = [];
+        lines.push('# MiniTaiko 调参结果');
+        lines.push('# 连击数 = ' + Math.round(P.comboCount) + '  难度徽章 = ' + Math.round(P.courseValue));
+        DEFS.forEach(d => {
+          if (d.sep) { lines.push(''); lines.push('# ' + d.sep); return; }
+          lines.push(d.k + ' = ' + fmt(P[d.k]) + (P[d.k] === d.v ? '  (默认)' : '   ← 改动，默认 ' + fmt(d.v)));
+        });
+        const out = document.getElementById('out');
+        out.value = lines.join('\n');
+        out.select();
+        try { document.execCommand('copy'); } catch (err) { /* 忽略 */ }
+        console.log(lines.join('\n'));
+      });
+
+      loadAll();
+      buildRows();
+      draw();
+      /* 素材异步到位后重绘 */
+      setInterval(draw, 400);
+    })();
+  </script>
+</body>
+
+</html>

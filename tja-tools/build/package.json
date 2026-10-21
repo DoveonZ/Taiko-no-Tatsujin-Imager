@@ -1,0 +1,13 @@
+{
+  "name": "tja-tools-render-build",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "把 tja-tools 的绘制链路（parseTJA + drawChart + sprite）打包成 TaikoImager 可直接用 <script> 引用的单文件渲染库",
+  "scripts": {
+    "build": "node build-tja-render.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

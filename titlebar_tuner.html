@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>标题栏参数调节器（临时）</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: #1b1b1f;
+      color: #e8e2d8;
+      padding: 12px;
+    }
+
+    h1 { font-size: 0.95rem; font-weight: 700; margin-bottom: 3px; }
+    .hint { font-size: 0.76rem; color: #a49a8c; margin-bottom: 9px; line-height: 1.55; }
+    .hint b { color: #f0c469; }
+
+    .wrap { display: flex; gap: 14px; align-items: flex-start; }
+
+    .stage {
+      flex: 1;
+      min-width: 0;
+      background: #101013;
+      border: 1px solid #3a3630;
+      border-radius: 8px;
+      padding: 6px;
+      /* 不再靠滚动看：画布按可见高度等比缩放（见 draw() 里的 scaleCv） */
+      overflow: hidden;
+      max-height: calc(100vh - 90px);
+    }
+
+    canvas { display: block; cursor: crosshair; margin: 0 auto; }
+
+    .panel {
+      width: 380px;
+      flex: none;
+      background: #232327;
+      border: 1px solid #3a3630;
+      border-radius: 8px;
+      padding: 9px 11px;
+      max-height: calc(100vh - 90px);
+      overflow-y: auto;
+    }
+
+    .panel h2 {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #8d8578;
+      margin: 9px 0 4px;
+    }
+
+    .panel h2:first-child { margin-top: 0; }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.79rem;
+      cursor: pointer;
+    }
+
+    .row:hover { background: #2c2c31; }
+    .row.active { background: #3d3419; outline: 1px solid #f0c469; }
+    .row .k { flex: 1; color: #bdb4a6; }
+    .row .k .cn { color: #6f6858; font-size: 0.68rem; margin-left: 5px; font-family: Consolas, monospace; }
+    .row .v { font-family: Consolas, monospace; font-weight: 700; color: #f0c469; min-width: 62px; text-align: right; }
+    .row .d { font-family: Consolas, monospace; color: #5f594f; font-size: 0.7rem; min-width: 50px; text-align: right; }
+
+    .btns { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; position: sticky; bottom: 0; background: #232327; padding-top: 8px; }
+
+    button {
+      font: inherit; font-size: 0.75rem; padding: 5px 9px;
+      border-radius: 6px; border: 1px solid #4a443b;
+      background: #2e2e33; color: #e8e2d8; cursor: pointer;
+    }
+
+    button:hover { background: #3a3a40; }
+    button.primary { background: #c17f59; border-color: #c17f59; color: #fff; font-weight: 700; }
+
+    textarea {
+      width: 100%; height: 150px; margin-top: 8px;
+      font-family: Consolas, monospace; font-size: 0.72rem;
+      background: #17171a; color: #cfc7b8;
+      border: 1px solid #3a3630; border-radius: 6px;
+      padding: 6px; resize: vertical;
+    }
+
+    label.chk { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; cursor: pointer; padding: 2px 5px; }
+  </style>
+</head>
+
+<body>
+  <h1>标题栏参数调节器（临时页面）</h1>
+  <div class="hint">
+    <b>↑/↓</b> 选参数　<b>←/→</b> 调整（Shift = ×10，Alt = ×0.1）　<b>Tab</b> 切换可拖动对象，或直接用鼠标拖<br />
+    画布下方有 <b>4 个空的 4/4 小节</b> 作为尺寸参照。调好后点 <b>导出参数</b> 把文本发我。
+  </div>
+
+  <div class="wrap">
+    <div class="stage">
+      <canvas id="cv" width="5866" height="1400"></canvas>
+    </div>
+
+    <div class="panel">
+      <h2>参数（↑↓ 选择，←→ 调整）</h2>
+      <div id="rows"></div>
+
+      <div style="margin-top:10px;">
+        <label class="chk"><input type="checkbox" id="ckAnno" checked /> 显示标注（見た目重视…）</label>
+        <label class="chk"><input type="checkbox" id="ckGrid" checked /> 显示辅助线</label>
+        <label class="chk"><input type="checkbox" id="ckMeasures" checked /> 显示 4 个空 4/4 小节</label>
+        <label class="chk"><input type="checkbox" id="ckBranch" checked /> 谱面有分歧（显示难度版左上角图标）</label>
+        <label class="chk"><input type="checkbox" id="ckInvert" /> 开启颠倒（红蓝互换，饼图跟着换）</label>
+        <div style="display:flex;align-items:center;gap:7px;margin-top:6px;">
+          <span style="font-size:0.78rem;color:#bdb4a6;">显示缩放</span>
+          <button id="btnZoomOut" style="padding:3px 10px;">−</button>
+          <span id="zoomLabel" style="font-family:Consolas,monospace;font-size:0.78rem;color:#f0c469;min-width:52px;text-align:center;">自动</span>
+          <button id="btnZoomIn" style="padding:3px 10px;">＋</button>
+          <button id="btnZoomAuto" style="padding:3px 10px;">自适应</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <div style="font-size:0.75rem;color:#bdb4a6;margin-bottom:5px;">
+          载入谱面（取 TITLE/SUBTITLE/COURSE/LEVEL/BPM 范围/时长/连击/音符占比）<br />
+          <span id="tjaStatus" style="color:#6f6858;font-size:0.7rem;">未载入，正在尝试默认谱面…</span>
+        </div>
+        <div class="btns" style="position:static;margin-top:0;padding-top:0;">
+          <button id="btnTjaA">载入 example.tja</button>
+          <button id="btnTjaB">载入 branch_example.tja</button>
+          <button id="btnTjaFile">选择本地 .tja</button>
+          <input type="file" id="tjaFile" accept=".tja,.txt" style="display:none" />
+        </div>
+      </div>
+
+      <div class="btns">
+        <button id="btnReset">全部复位</button>
+        <button id="btnReload">重载素材</button>
+        <button class="primary" id="btnExport">导出参数</button>
+      </div>
+
+      <textarea id="out" readonly placeholder="点「导出参数」后这里会出现可复制的文本"></textarea>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ============ 素材 ============ */
+      const SRC = {
+        drum: 'img/Combo/MiniTaiko.png',
+        number: 'img/Combo/Combo_Number.png',
+        comboText: 'img/Combo/Combo_MiniText.png',
+        levelNumber: 'img/Difficulty/Difficulty_Level_Number.png',
+        random: 'img/Icon/Random.png',
+        abekobe: 'img/Icon/Abekobe.png',
+        branchN: 'img/Combo/Branch_Normal_Text.png',
+        branchE: 'img/Combo/Branch_Expert_Text.png',
+        branchM: 'img/Combo/Branch_Master_Text.png',
+        /* 分歧图标（34×34）：谱面有分歧时贴在难度面板左上角 */
+        branchMark: 'img/Branch_Icon.png',
+        /* 长条时长的底板：l1 头 + l2 身 + l3 尾 拼成一个长条音符 */
+        l1: 'img/Notes/0/l1.png',
+        l2: 'img/Notes/0/l2.png',
+        l3: 'img/Notes/0/l3.png',
+        /* 饼状图用的鼓图（与 index.html 的 img/Notes/0 一致） */
+        pieO: 'img/Notes/0/o.png',
+        pieX: 'img/Notes/0/x.png',
+        pieOx: 'img/Notes/0/ox.png',
+        panel: [
+          'img/Difficulty/Difficulty_Panel_1.png',
+          'img/Difficulty/Difficulty_Panel_2.png',
+          'img/Difficulty/Difficulty_Panel_3.png',
+          'img/Difficulty/Difficulty_Panel_4.png',
+          'img/Difficulty/Difficulty_Panel_5.png'
+        ]
+      };
+      const img = { panel: [] };
+      /* 所有绘制入口统一走 safeDraw：脚本主体跑完（booted = true）之前不绘制，
+         这样任何异步回调都不会在 const/let 初始化前碰到 TDZ。 */
+      let booted = false;
+      /* 0 = 自适应（把整块画布等比缩到可见区域内）；>0 = 固定显示倍率（1 = 原始像素） */
+      let zoomFactor = 0;
+      /* 上一次算出的自适应倍率：从自动切手动时以它为起点，
+         否则「缩小」会从写死的 0.5 起跳，窗口小的时候反而变成放大。 */
+      let lastAutoK = 1;
+      function safeDraw() { if (booted) draw(); }
+
+      function loadAll() {
+        const bump = (p) => {
+          const i = new Image();
+          i.onload = safeDraw;
+          i.onerror = () => console.warn('素材缺失：' + p);
+          i.src = p + '?t=' + Date.now();
+          return i;
+        };
+        img.drum = bump(SRC.drum);
+        img.number = bump(SRC.number);
+        img.comboText = bump(SRC.comboText);
+        img.levelNumber = bump(SRC.levelNumber);
+        img.random = bump(SRC.random);
+        img.abekobe = bump(SRC.abekobe);
+        img.branchN = bump(SRC.branchN);
+        img.branchE = bump(SRC.branchE);
+        img.branchM = bump(SRC.branchM);
+        img.branchMark = bump(SRC.branchMark);
+        img.l1 = bump(SRC.l1);
+        img.l2 = bump(SRC.l2);
+        img.l3 = bump(SRC.l3);
+        img.pieO = bump(SRC.pieO);
+        img.pieX = bump(SRC.pieX);
+        img.pieOx = bump(SRC.pieOx);
+        img.panel = SRC.panel.map(p => bump(p));
+      }
+
+      /* ============ 标题字体 ============ */
+      const TITLE_FONT_FAMILY = '"DFPKanteiryu","KaiTi",serif';
+      /* 小节号用的方正粗圆：与 index.html 一样用 FontFace 现场加载，
+         否则 font-family 里的 "FZYuan" 解析不到，会退回雅黑 —— 就不是粗圆了。 */
+      const FZ_FONT_FAMILY = '"FZYuan", "Microsoft YaHei", sans-serif';
+      (function loadFzFont() {
+        if (!window.FontFace) return;
+        try {
+          const f = new FontFace('FZYuan', 'url(Font/方正粗圆_GBK.ttf)');
+          f.load().then(ff => {
+            document.fonts.add(ff);
+            safeDraw();          // 字体到位后重画一次
+          }).catch(e => console.warn('方正粗圆加载失败（小节号会退回雅黑）', e));
+        } catch (e) {
+          console.warn('FontFace 不可用，小节号退回雅黑', e);
+        }
+      })();
+      (async () => {
+        try {
+          const f = new FontFace('DFPKanteiryu', 'url(Font/Modified-DFPKanteiryu-XB-Fixed.ttf)');
+          await f.load();
+          document.fonts.add(f);
+        } catch (e) {
+          console.warn('勘亭流字体加载失败，回退到 KaiTi', e);
+        }
+        safeDraw();
+      })();
+
+      /* ============ 参数 ============
+         每项 name 后的方括号是它在 index.html 里对应的常量名，导出后可直接回填。 */
+      const DEFS = [
+        { sep: '标题栏 / 两行' },
+        { k: 'bandH', name: '标题栏总高', cn: 'TITLE_BAND_HEIGHT', v: 900, step: 4, min: 120, max: 2000, int: true },
+        { k: 'canvasW', name: '画布宽 = index 的 maxW', cn: '（行宽 5760 + 尾占位 106 ≒ 5866）', v: 5866, step: 80, min: 400, max: 20000, int: true },
+        { k: 'checkerRows', name: '棋盘行数（总高 / 格子边长）', cn: 'TITLE_CHECKER_ROWS', v: 16, step: 1, min: 1, max: 64, int: true },
+        { k: 'goldRatio', name: '金线高 / 格子边长', cn: 'TITLE_GOLD_RATIO', v: 0.5, step: 0.05, min: 0, max: 2 },
+        { k: 'ckColorA', name: '棋盘深色', cn: 'TITLE_CHECKER_COLOR_A', v: '#005ead', text: true },
+        { k: 'ckColorB', name: '棋盘浅色', cn: 'TITLE_CHECKER_COLOR_B', v: '#0066bb', text: true },
+        { k: 'goldColor', name: '金色分隔线', cn: 'TITLE_GOLD_COLOR', v: '#BE9557', text: true },
+        { k: 'row1CY', name: '第一行中线 Y', cn: 'TITLE_ROW1_CY', v: 200, step: 2, min: 0, max: 2000, int: true },
+        { k: 'row2CY', name: '第二行中线 Y', cn: 'TITLE_ROW2_CY', v: 700, step: 2, min: 0, max: 2000, int: true },
+        { k: 'rowGap', name: '第二行元素间距', cn: 'TITLE_ROW_GAP', v: 22, step: 1, min: -60, max: 200, int: true },
+        { k: 'minMargin', name: '左右最小留白', cn: 'TITLE_MIN_MARGIN', v: 12, step: 2, min: 0, max: 400, int: true },
+
+        { sep: '标题 TITLE' },
+        { k: 'titleSize', name: '标题字号', cn: 'TITLE_FONT_SIZE', v: 250, step: 2, min: 10, max: 600, int: true },
+        { k: 'titleText', name: '标题内容（示意）', cn: '（取自 TITLE 头）', v: 'Nosferatu', text: true },
+        { k: 'titleOutline', name: '标题黑边 / 字号', cn: 'TITLE_OUTLINE_RATIO', v: 0.085, step: 0.005, min: 0, max: 0.4 },
+        { k: 'titleDX', name: '标题水平偏移', cn: '（不在 index 里）', v: 0, step: 2, min: -800, max: 800, int: true },
+
+        { sep: '副标题 SUBTITLE（独立一行）' },
+        { k: 'subOn', name: '显示副标题 0/1', cn: 'TITLE_SUB_ENABLED', v: 1, step: 1, min: 0, max: 1, int: true },
+        { k: 'subSize', name: '副标题字号', cn: 'TITLE_SUB_FONT_SIZE', v: 110, step: 2, min: 5, max: 400, int: true },
+        { k: 'subCY', name: '副标题中线 Y', cn: 'TITLE_SUB_CY', v: 430, step: 2, min: 0, max: 2000, int: true },
+        { k: 'subText', name: '副标题内容（示意）', cn: '（取自 SUBTITLE 头）', v: '--太鼓 de タイムトラベル00s', text: true },
+
+        { sep: '难度面板 Difficulty_Panel' },
+        { k: 'panelH', name: '面板高', cn: 'DIFF_PANEL_H', v: 240, step: 2, min: 20, max: 600, int: true },
+        { k: 'panelLeft', name: '面板相对行的左偏移', cn: 'DIFF_PANEL_LEFT', v: 0, step: 2, min: -400, max: 600, int: true },
+        { k: 'courseValue', name: '难度 0-4', cn: '（预览用）', v: 4, step: 1, min: 0, max: 4, int: true },
+        { k: 'levelText', name: '等级数字（0=不画）', cn: '（取自 TJA LEVEL）', v: 10, step: 1, min: 0, max: 99, int: true },
+        { k: 'levelH', name: '等级数字高', cn: 'DIFF_LEVEL_H', v: 91, step: 1, min: 5, max: 400, int: true },
+        { k: 'levelCX', name: '数字中心 X / 面板宽', cn: 'DIFF_LEVEL_CX_RATIO', v: 0.828, step: 0.002, min: 0, max: 1.4 },
+        { k: 'levelCY', name: '数字中心 Y / 面板高', cn: 'DIFF_LEVEL_CY_RATIO', v: 0.490, step: 0.002, min: -0.4, max: 1.6 },
+        { k: 'levelAdv', name: '两位数字距系数', cn: 'DIFF_LEVEL_ADVANCE', v: 0.59, step: 0.01, min: 0.3, max: 1.4 },
+        { k: 'markOn', name: '显示分歧图标 0/1', cn: '（谱面 hasBranch）', v: 1, step: 1, min: 0, max: 1, int: true },
+        { k: 'markH', name: '分歧图标：高', cn: 'BRANCH_MARK_H', v: 98, step: 2, min: 0, max: 400, int: true },
+        { k: 'markDX', name: '分歧图标：横偏移', cn: 'BRANCH_MARK_DX', v: 4, step: 2, min: -400, max: 600, int: true },
+        { k: 'markDY', name: '分歧图标：纵偏移', cn: 'BRANCH_MARK_DY', v: 4, step: 2, min: -400, max: 600, int: true },
+
+        { sep: '连击数 鼓 + 数字 + コンボ' },
+        { k: 'comboCount', name: '连击数', cn: '（取自谱面）', v: 1010, step: 1, min: 0, max: 999999, int: true },
+        { k: 'drumH', name: '鼓：高', cn: 'COMBO_DRUM_H', v: 300, step: 2, min: 20, max: 800, int: true },
+        { k: 'drumW', name: '鼓：宽', cn: 'COMBO_DRUM_W', v: 270, step: 2, min: 20, max: 900, int: true },
+        { k: 'digitH', name: '数字：高（固定字号）', cn: 'COMBO_DIGIT_H', v: 110, step: 2, min: 5, max: 400, int: true },
+        { k: 'digitAdv', name: '数字：字距系数', cn: 'COMBO_DIGIT_ADVANCE', v: 0.77, step: 0.01, min: 0.3, max: 1.4 },
+        { k: 'digitCY', name: '数字：中心 / 鼓顶偏移', cn: 'COMBO_DIGIT_CY', v: 94, step: 2, min: -200, max: 800, int: true },
+        { k: 'labelW', name: '「コンボ」宽', cn: 'COMBO_LABEL_W', v: 205, step: 2, min: 0, max: 800, int: true },
+        { k: 'labelGap', name: '「コンボ」与数字底边间距', cn: 'COMBO_LABEL_GAP', v: -13, step: 1, min: -200, max: 300, int: true },
+
+        { sep: '第二行标注' },
+        { k: 'annoSize', name: '标注字号', cn: 'TITLE_ANNO_FONT_SIZE', v: 96, step: 2, min: 5, max: 400, int: true },
+        { k: 'annoIcon', name: '图标 0=无 1=随机 2=颠倒', cn: '（跟随界面开关）', v: 1, step: 1, min: 0, max: 2, int: true },
+        { k: 'annoIconH', name: '图标高', cn: 'ANNO_ICON_H', v: 180, step: 2, min: 0, max: 400, int: true },
+        { k: 'annoIconGap', name: '图标与文字间距', cn: 'ANNO_ICON_GAP', v: 10, step: 1, min: -60, max: 200, int: true },
+        { k: 'annoIconDY', name: '图标纵向偏移', cn: 'ANNO_ICON_DY', v: -90, step: 2, min: -400, max: 800, int: true },
+        { k: 'annoText', name: '标注内容（示意）', cn: '（来自界面开关）', v: '見た目重视', text: true },
+
+        { sep: '分歧组合（合并显示时三个 mini taiko 横向排列）' },
+        { k: 'showBranch', name: '显示三分支 0/1', cn: '（branchViewMode=ALL）', v: 0, step: 1, min: 0, max: 1, int: true },
+        { k: 'branchComboN', name: '普通(N) combo', cn: '（独立统计）', v: 890, step: 1, min: 0, max: 99999, int: true },
+        { k: 'branchComboE', name: '玄人(E) combo', cn: '（独立统计）', v: 1520, step: 1, min: 0, max: 99999, int: true },
+        { k: 'branchComboM', name: '達人(M) combo', cn: '（独立统计）', v: 2310, step: 1, min: 0, max: 99999, int: true },
+        { k: 'branchItemGap', name: 'combo 块间距', cn: 'BRANCH_ITEM_GAP', v: 26, step: 1, min: -40, max: 200, int: true },
+        { k: 'annoLeadGap', name: 'combo 组与标注间距', cn: 'ANNO_LEAD_GAP', v: 34, step: 2, min: -40, max: 300, int: true },
+        { k: 'row2MinScale', name: '第二行最小缩放', cn: 'TITLE_ROW2_MIN_SCALE', v: 0.2, step: 0.02, min: 0.05, max: 1 },
+
+        { sep: '信息行：饼状图 / 谱面时长 / bpm' },
+        { k: 'pieR', name: '饼状图半径', cn: 'TITLE_PIE_R', v: 90, step: 2, min: 0, max: 300, int: true },
+        { k: 'infoGap', name: '饼图·时长·bpm 间距', cn: 'TITLE_INFO_GAP', v: 34, step: 2, min: -40, max: 300, int: true },
+        { k: 'infoSize', name: '时长/bpm 字号', cn: 'TITLE_INFO_FONT_SIZE', v: 100, step: 2, min: 5, max: 400, int: true },
+        { k: 'pieDon', name: '咚（示意数量）', cn: '（don+bigDon）', v: 472, step: 1, min: 0, max: 999999, int: true },
+        { k: 'pieKat', name: '咔（示意数量）', cn: '（kat+bigKat）', v: 476, step: 1, min: 0, max: 999999, int: true },
+        { k: 'pieOx', name: '紫（示意数量）', cn: '(kadon)', v: 7, step: 1, min: 0, max: 999999, int: true },
+        { k: 'durationText', name: '谱面时长（示意）', cn: '（取自谱面）', v: '2:28', text: true },
+        { k: 'longText', name: '长条时长（示意）', cn: '（取自谱面，黑字）', v: '12340 ms', text: true },
+        { k: 'longSize', name: '长条时长字号', cn: 'TITLE_LONG_FONT_SIZE', v: 100, step: 2, min: 5, max: 400, int: true },
+        { k: 'longColor', name: '长条时长字色（点此行修改）', cn: 'TITLE_LONG_FILL', v: '#FFFFFF', text: true },
+        { k: 'longRatio', name: '底板高 / 字号', cn: 'TITLE_LONG_BASE_RATIO', v: 1.6, step: 0.05, min: 0.4, max: 4 },
+        { k: 'longPadL', name: '底板左侧内边距 / 字号', cn: 'TITLE_LONG_BASE_PADL', v: 0.30, step: 0.05, min: 0, max: 3 },
+        { k: 'longPadR', name: '底板右侧内边距 / 字号', cn: 'TITLE_LONG_BASE_PADR', v: 0.30, step: 0.05, min: 0, max: 3 },
+        { k: 'longHeadOv', name: '头部衔接（l1 圆心比例）', cn: 'TITLE_LONG_HEAD_OVERLAP', v: 0.5, step: 0.01, min: 0, max: 1 },
+        { k: 'longTailOv', name: '尾部衔接（l3 圆心比例）', cn: 'TITLE_LONG_TAIL_OVERLAP', v: 0.40, step: 0.01, min: 0, max: 1 },
+        { k: 'longShift', name: '文字中心偏移 / 底板高', cn: 'TITLE_LONG_TEXT_SHIFT', v: 1.2, step: 0.02, min: -4, max: 4 },
+        { k: 'hasBranch', name: '谱面有分歧 0/1（=不画饼图）', cn: '（selectedCourse.hasBranch）', v: 0, step: 1, min: 0, max: 1, int: true },
+        { k: 'bpmText', name: 'bpm（示意）', cn: '（取自谱面）', v: 'BPM 200–400', text: true },
+
+        { sep: '分歧标识：尺寸与坐标' },
+        { k: 'branchIconH', name: '标识高（宽按 350:195 自动）', cn: 'BRANCH_ICON_H', v: 168, step: 2, min: 5, max: 400, int: true },
+        { k: 'branchIconW', name: '标识宽（0=按比例）', cn: '（0=等比）', v: 0, step: 2, min: 0, max: 600, int: true },
+        { k: 'branchIconDX', name: '标识横向偏移', cn: 'BRANCH_ICON_DX', v: 0, step: 2, min: -400, max: 400, int: true },
+        { k: 'branchIconDY', name: '标识纵向偏移', cn: 'BRANCH_ICON_DY', v: -140, step: 2, min: -400, max: 800, int: true },
+
+        { sep: '小节号（灰色轨道内，HS 同款底框）' },
+        { k: 'mnSize', name: '字号（与 HS 同）', cn: 'MEASURE_NUM_SIZE', v: 30, step: 1, min: 6, max: 120, int: true },
+        { k: 'mnBG', name: '底框色（点此行修改）', cn: 'MEASURE_NUM_BG', v: '#68c0c0', text: true },
+        { k: 'mnColor', name: '字色（点此行修改）', cn: 'MEASURE_NUM_FILL', v: '#000000', text: true },
+        { k: 'mnStrokeColor', name: '描边色（点此行修改）', cn: 'MEASURE_NUM_STROKE', v: '#FFFFFF', text: true },
+        { k: 'mnStroke', name: '描边宽（0=不描边）', cn: 'MEASURE_NUM_STROKE_W', v: 6, step: 0.5, min: 0, max: 20 },
+        { k: 'mnPadX', name: '底框左右内边距', cn: 'MEASURE_NUM_PAD_X', v: 8, step: 1, min: 0, max: 60, int: true },
+        { k: 'mnPadY', name: '底框上下内边距', cn: 'MEASURE_NUM_PAD_Y', v: 4, step: 1, min: 0, max: 60, int: true },
+        { k: 'mnGap', name: '底框距小节线', cn: 'MEASURE_NUM_GAP', v: 4, step: 1, min: -40, max: 80, int: true },
+
+        { sep: '参照小节（只影响预览）' },
+        { k: 'refRows', name: '参照行数', cn: '—', v: 1, step: 1, min: 0, max: 8, int: true },
+        { k: 'refX', name: '参照行首 X', cn: '—', v: 48, step: 2, min: 0, max: 600, int: true },
+        { k: 'refScale', name: '参照行横向缩放', cn: '—', v: 1, step: 0.05, min: 0.2, max: 3 }
+      ];
+
+      const P = {};
+      DEFS.forEach(d => { if (!d.sep) P[d.k] = d.v; });
+      const params = DEFS.filter(d => !d.sep);
+
+      let sel = 0;
+
+      /* 可拖动对象的命中框（每次 draw 时重建） */
+      let boxes = {};
+      let dragTarget = 0;          // 0=不拖 1=标题 2=难度面板 3=连击数 4=标注 5=第二行
+      let dragging = false;
+      let dragStart = null;
+      const DRAG_NAMES = ['（不拖）', '标题', '难度面板', '连击数', '标注', '第二行整体'];
+
+      /* ============ 画布 ============ */
+      const cv = document.getElementById('cv');
+      const ctx = cv.getContext('2d');
+
+      function fmt(n) {
+        if (typeof n === 'string') return n;
+        if (typeof n !== 'number') return String(n);
+        if (Number.isInteger(n)) return String(n);
+        return n.toFixed(3);
+      }
+
+      function intOf(v) { return String(Math.max(0, Math.round(v))); }
+
+      /* 尺寸（与 index.html 的 paintComboBadge / paintDifficultyPanel 同一套算法） */
+      function comboSize() {
+        const atlas = img.number;
+        const hasA = atlas && atlas.complete && atlas.naturalWidth > 0 && atlas.naturalHeight > 0;
+        const text = intOf(P.comboCount);
+        const glyphAspect = hasA ? (atlas.naturalWidth / 10) / atlas.naturalHeight : 0.85;
+        const digitH = P.digitH;
+        const digitW = digitH * glyphAspect;
+        const digitRowW = digitW + digitW * P.digitAdv * Math.max(0, text.length - 1);
+        return {
+          text, digitH, digitW, digitRowW,
+          drumH: P.drumH, drumW: P.drumW,
+          outW: Math.max(P.drumW, digitRowW)
+        };
+      }
+
+      function panelSize() {
+        const p = img.panel[Math.round(P.courseValue)] || img.panel[0];
+        const h = P.panelH;
+        const w = (p && p.naturalWidth > 0 && p.naturalHeight > 0)
+          ? h * p.naturalWidth / p.naturalHeight
+          : h * 2;
+        return { w, h };
+      }
+
+      /* 文字宽度量测 */
+      function measure(text, font) {
+        if (!text) return 0;
+        ctx.save();
+        ctx.font = font;
+        const w = ctx.measureText(text).width;
+        ctx.restore();
+        return w;
+      }
+
+      function outlinedText(text, x, cy, font, align, outlineRatio) {
+        if (!text) return;
+        const size = parseInt(/(\d+)px/.exec(font)[1], 10) || 16;
+        ctx.save();
+        ctx.font = font;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.miterLimit = 2;
+        /* 与 index.html 的 drawOutlinedCenteredText / drawOutlinedText 保持一致：
+           下限是 4px 而不是 1px，否则小字号时预览会比实际偏细 */
+        ctx.lineWidth = Math.max(4, outlineRatio * size);
+        ctx.strokeStyle = '#000000';
+        ctx.strokeText(text, x, cy);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, x, cy);
+        ctx.restore();
+      }
+
+      /* ============ 绘制 ============ */
+      const refRowH = 241;        // 含轨道（195 + 6 + 40）
+      const refFixedH = 195;
+      const refDecoBlack = 6;
+      const refDecoGray = 40;
+
+      /* ============ 饼状图（与 index.html 的 paintNotePie 同一套算法） ============ */
+      function pieDraw(ctx, cx, cy, R, src, fam) {
+        if (!(R > 0)) return 0;
+        /* 开了「颠倒」时红蓝互换（与 index.html 的 paintNotePie 同一处理） */
+        const inv = document.getElementById('ckInvert');
+        const swapped = !!(inv && inv.checked);
+        const items = [
+          { key: 'o', label: '咚', n: swapped ? src.kat : src.don, img: img.pieO, color: '#e8433f' },
+          { key: 'x', label: '咔', n: swapped ? src.don : src.kat, img: img.pieX, color: '#2ea8b8' },
+          { key: 'ox', label: '紫', n: src.ox, img: img.pieOx, color: '#b44bd6' }
+        ];
+        const total = items.reduce((a, it) => a + it.n, 0);
+        ctx.save();
+        let ang = -Math.PI / 2;              // 从正上方开始，顺时针
+        const layout = [];
+        for (const it of items) {
+          if (it.n <= 0) continue;
+          const a0 = ang, a1 = ang + it.n / total * Math.PI * 2;
+          ang = a1;
+          layout.push({ it, frac: it.n / total, a0, a1 });
+        }
+        for (const L of layout) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, R, L.a0, L.a1);
+          ctx.closePath();
+          ctx.clip();
+          if (L.it.img && L.it.img.complete && L.it.img.naturalWidth > 0) {
+            ctx.drawImage(L.it.img, cx - R, cy - R, R * 2, R * 2);
+          } else {
+            ctx.fillStyle = L.it.color;
+            ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+          }
+          ctx.restore();
+        }
+        for (const L of layout) {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, R, L.a0, L.a1);
+          ctx.closePath();
+          ctx.lineWidth = Math.max(1.5, R * 0.05);
+          ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+          ctx.stroke();
+        }
+        if (!layout.length) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, R, 0, Math.PI * 2);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+          ctx.stroke();
+        }
+        /* 右侧图例：图标 + 名称 + 百分比 */
+        const icoD = R * 0.9;
+        const textX = cx + R + R * 0.35 + icoD + R * 0.16;
+        const rows = layout.length ? layout : items.map(it => ({ it, frac: 0 }));
+        const rowH = Math.min(R * 1.15, (R * 2) / rows.length);
+        let ly = cy - rowH * rows.length / 2 + rowH / 2;
+        const labelFont = `bold ${Math.round(R * 0.4)}px ${fam}`;
+        const pctFont = `bold ${Math.round(R * 0.38)}px ${fam}`;
+        let labelMaxW = 0, pctMaxW = 0;
+        for (const L of rows) {
+          labelMaxW = Math.max(labelMaxW, measure(L.it.label, labelFont));
+          pctMaxW = Math.max(pctMaxW, measure((L.frac * 100).toFixed(1) + '%', pctFont));
+        }
+        for (const L of rows) {
+          const icx = cx + R + R * 0.35 + icoD / 2;
+          if (L.it.img && L.it.img.complete && L.it.img.naturalWidth > 0) {
+            ctx.drawImage(L.it.img, icx - icoD / 2, ly - icoD / 2, icoD, icoD);
+          } else {
+            ctx.fillStyle = L.it.color;
+            ctx.beginPath();
+            ctx.arc(icx, ly, icoD / 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.font = labelFont;
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(2, R * 0.09);
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeText(L.it.label, textX, ly);
+          ctx.fillText(L.it.label, textX, ly);
+          ctx.font = pctFont;
+          const px = textX + labelMaxW + R * 0.18;
+          ctx.strokeText((L.frac * 100).toFixed(1) + '%', px, ly);
+          ctx.fillText((L.frac * 100).toFixed(1) + '%', px, ly);
+          ly += rowH;
+        }
+        ctx.restore();
+        return (textX - cx) + labelMaxW + R * 0.18 + pctMaxW;
+      }
+
+      /* ============ 谱面载入 ============
+         只取标题栏需要的那几个量：标题/副标题/难度/等级/BPM 范围/时长/
+         最大连击/音符占比。解析规则与 index.html 对齐：
+           - 一个小节在【逗号】处结束，# 指令不结束小节；
+           - rowBeats = 4 × N/D（#MEASURE），拍数按 token 数等分给各 BPM 段；
+           - 连击 = 咚/咔/大咚/大咔/紫 各记 1；长条气球不计。
+         默认依次尝试 example.tja 与 branch_example.tja（后者用于看分歧图标）。 */
+      /* 计入连击/饼图的音符（与 index.html 的 typeKeyOf 完全一致） */
+      const TJA_NOTE = {
+        '1': 'don', '2': 'kat', '3': 'bigDon', '4': 'bigKat',
+        'A': 'bigDon', 'B': 'bigKat', 'E': 'don', 'G': 'ox'
+      };
+      /* 作为【时间轴 token】参与等分的符号：与 index.html 的 NOTE_SYMBOLS 同集合。
+         5/6/7/8/9 等虽然不是音符，但同样占用一个小节格位，
+         漏掉它们会让 n 变小、整行时长被算错（只有单 BPM 小节才恰好抵消）。 */
+      const TJA_TOKEN = /^[0-9A-I]$/;
+      function parseTJAForTuner(text, courseName) {
+        const lines = String(text).split(/\r?\n/);
+        const head = {};
+        const courses = [];
+        let cur = null;
+        let inStart = false;
+        let bpm = null, defBpm = null, a = 1;
+        let buf = [], branchSeen = false;
+        let duration = 0, minBpm = Infinity, maxBpm = -Infinity;
+        let lastBpm = null;
+        let notes = { don: 0, kat: 0, bigDon: 0, bigKat: 0, ox: 0 };
+        /* 只统计【选中的那个难度】：example.tja 有 5 个 COURSE，
+           不重置就会把五个难度的 combo/时长/占比全加起来。
+           目标难度名在解析前先定好；没指定时统计第一个 COURSE。 */
+        let wantName = courseName ? String(courseName).toLowerCase() : null;
+        let counting = false;
+        const resetAgg = () => {
+          notes = { don: 0, kat: 0, bigDon: 0, bigKat: 0, ox: 0 };
+          duration = 0; minBpm = Infinity; maxBpm = -Infinity;
+        };
+        const flushSeg = () => {
+          if (!buf.length || !cur) return;
+          const n = buf.length;
+          const rowBeats = a * 4;
+          /* 按连续相同 BPM 分段，拍数按 token 数等分 */
+          const segs = [];
+          for (let i = 0; i < n; i++) {
+            const b = buf[i].bpm || lastBpm || 120;
+            const L = segs.length ? segs[segs.length - 1] : null;
+            if (L && L.bpm === b) L.count++;
+            else segs.push({ bpm: b, count: 1 });
+          }
+          let rowSec = 0;
+          for (const sg of segs) {
+            sg.secPerToken = n > 0 ? (rowBeats / n) * (60 / sg.bpm) : 0;
+            rowSec += sg.secPerToken * sg.count;
+            if (counting) {
+              if (sg.bpm < minBpm) minBpm = sg.bpm;
+              if (sg.bpm > maxBpm) maxBpm = sg.bpm;
+            }
+            lastBpm = sg.bpm;
+          }
+          if (counting) {
+            duration += rowSec;
+            for (const t of buf) {
+              const key = TJA_NOTE[t.ch];
+              if (key) notes[key]++;
+            }
+          }
+          buf = [];
+        };
+        for (const raw of lines) {
+          const line = raw.replace(/\/\/.*$/, '').trim();
+          if (!line) continue;
+          if (line[0] === '#') {
+            const m = line.match(/^#([A-Za-z0-9]+)\s*(.*)$/);
+            if (!m) continue;
+            const key = m[1].toUpperCase(), val = (m[2] || '').trim();
+            if (key === 'START') { inStart = true; if (bpm === null) bpm = defBpm; continue; }
+            if (key === 'END') { flushSeg(); inStart = false; continue; }
+            if (key === 'BRANCHSTART') { branchSeen = true; continue; }
+            if (key === 'BPMCHANGE') { const v = parseFloat(val); if (isFinite(v)) bpm = v; continue; }
+            if (key === 'MEASURE') {
+              const p = String(val).split(',')[0].split('/').map(parseFloat);
+              if (p.length === 2 && isFinite(p[0]) && isFinite(p[1]) && p[1] !== 0) a = p[0] / p[1];
+              continue;
+            }
+            if (key === 'SCROLL') { continue; }   // SCROLL 不影响时间，忽略
+            /* #DELAY 不计入标题栏时长：index.html 的 comboStats.duration 也没算它，
+               加上会与网页显示不一致。 */
+            if (key === 'DELAY') { continue; }
+            if (!inStart) {
+              if (key === 'TITLE') head.title = val;
+              else if (key === 'SUBTITLE') head.subtitle = val;
+            }
+            continue;
+          }
+          /* 数据行：非 # 行 */
+          if (!inStart && /^(TITLE|SUBTITLE|BPM|COURSE|LEVEL|WAVE|OFFSET|DEMOSTART|GENRE|STYLE|BALLOON|SCOREINIT|SCOREDIFF|SCORESHIN)\s*[:：]/i.test(line)) {
+            const idx = line.search(/[:：]/);
+            const k = line.slice(0, idx).trim().toUpperCase();
+            const v = line.slice(idx + 1).trim();
+            if (k === 'TITLE') head.title = v;
+            else if (k === 'SUBTITLE') head.subtitle = v;
+            else if (k === 'BPM') { defBpm = parseFloat(v); bpm = defBpm; }
+            else if (k === 'COURSE') {
+              if (cur) courses.push(cur);
+              cur = { course: v, level: '', title: head.title, subtitle: head.subtitle };
+              a = 1; lastBpm = isFinite(defBpm) ? defBpm : 120;
+              /* 每个 COURSE 重新开始累计；只有选中的那个难度参与统计。
+                 没指定难度名时统计第一个 COURSE。 */
+              if (wantName === null) wantName = String(v).toLowerCase();
+              resetAgg();
+              counting = (String(v).toLowerCase() === wantName);
+            } else if (k === 'LEVEL') { if (cur) cur.level = v; }
+            continue;
+          }
+          if (!inStart) {
+            /* #START 未出现时的裸数据行：忽略 */
+            continue;
+          }
+          for (const ch of line) {
+            if (ch === ',') { flushSeg(); continue; }
+            /* 所有占格位的符号都进 buf（时间轴要对齐 index.html），
+               计不计入连击由 TJA_NOTE 决定。 */
+            if (TJA_TOKEN.test(ch)) buf.push({ ch, bpm: isFinite(bpm) ? bpm : null });
+          }
+        }
+        flushSeg();
+        if (cur) courses.push(cur);
+        /* 选定难度：按名字匹配（已由 counting 决定统计哪个），否则取第一个 */
+        let pick = null;
+        if (courseName) {
+          pick = courses.find(c => String(c.course).toLowerCase() === String(courseName).toLowerCase());
+        }
+        if (!pick) pick = courses[0] || {};
+        const combo = notes.don + notes.kat + notes.bigDon + notes.bigKat + notes.ox;
+        return {
+          title: pick.title || head.title || '',
+          subtitle: pick.subtitle || head.subtitle || '',
+          course: pick.course || 'Oni',
+          level: pick.level || '10',
+          bpmMin: isFinite(minBpm) ? minBpm : (defBpm || 120),
+          bpmMax: isFinite(maxBpm) ? maxBpm : (defBpm || 120),
+          duration, combo, notes, hasBranch: branchSeen
+        };
+      }
+
+      function applyChart(data, name) {
+        P.titleText = data.title || P.titleText;
+        P.subText = data.subtitle || P.subText;
+        P.comboCount = data.combo || 0;
+        P.pieDon = data.notes.don + data.notes.bigDon;
+        P.pieKat = data.notes.kat + data.notes.bigKat;
+        P.pieOx = data.notes.ox;
+        const lo = Math.round(data.bpmMin), hi = Math.round(data.bpmMax);
+        P.bpmText = lo === hi ? ('BPM ' + lo) : ('BPM ' + lo + '–' + hi);
+        const total = Math.round(data.duration);
+        P.durationText = Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+        P.levelText = parseInt(data.level, 10) || 10;
+        const cvMap = { easy: 0, normal: 1, hard: 2, oni: 3, edit: 4, ura: 4 };
+        const key = String(data.course).toLowerCase().replace(/[^a-z]/g, '');
+        if (Object.prototype.hasOwnProperty.call(cvMap, key)) P.courseValue = cvMap[key];
+        P.markOn = data.hasBranch ? 1 : 0;
+        /* 有分歧时饼图不画：调参器里用 hasBranch 这个开关来体现 */
+        P.hasBranch = data.hasBranch ? 1 : 0;
+        const ck = document.getElementById('ckBranch');
+        if (ck) ck.checked = !!data.hasBranch;
+        /* 有分歧时用三分支显示（这样能同时看到分歧标识） */
+        P.showBranch = data.hasBranch ? 1 : 0;
+        const st = document.getElementById('tjaStatus');
+        if (st) {
+          st.textContent = `已载入 ${name || '（本地文件）'}　${data.course} Lv${data.level}　`
+            + `combo ${data.combo}　${P.durationText}　${P.bpmText}`
+            + (data.hasBranch ? '　【有分歧】' : '');
+          st.style.color = '#8fbf7f';
+        }
+        refresh();
+      }      function loadTjaFromUrl(url, label, courseName) {
+        const st = document.getElementById('tjaStatus');
+        fetch(url + '?t=' + Date.now())
+          .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+          .then(txt => applyChart(parseTJAForTuner(txt, courseName), label))
+          .catch(err => {
+            if (st) { st.textContent = `载入 ${label} 失败：${err.message}（可用「选择本地 .tja」）`; st.style.color = '#d98a6a'; }
+            /* example.tja 失败时自动退到带分歧的那个谱面 */
+            if (label === 'example.tja') loadTjaFromUrl('example/branch_example.tja', 'branch_example.tja', 'Edit');
+          });
+      }
+
+      /* 与 index.html 的 fitTextToWidth 同一套：先省略号、再逐步缩小字号，
+         保证长标题不会顶出可用宽度。返回前把字号还原。 */
+      function fitTextToWidth(text, font, maxWidth) {
+        if (!text) return '';
+        ctx.save();
+        ctx.font = font;
+        if (ctx.measureText(text).width <= maxWidth) { ctx.restore(); return text; }
+        let out = text;
+        while (out.length > 1 && ctx.measureText(out + '…').width > maxWidth) {
+          out = out.slice(0, -1);
+        }
+        if (ctx.measureText(out + '…').width <= maxWidth) { ctx.restore(); return out + '…'; }
+        const sizeMatch = /(\d+(?:\.\d+)?)px/.exec(font);
+        const baseSize = sizeMatch ? parseFloat(sizeMatch[1]) : 0;
+        let fitted = null;
+        if (baseSize > 0) {
+          for (let size = Math.floor(baseSize * 0.9); size >= 24; size -= 4) {
+            ctx.font = font.replace(/(\d+(?:\.\d+)?)px/, size + 'px');
+            if (ctx.measureText(text).width <= maxWidth) { fitted = text; break; }
+          }
+        }
+        ctx.restore();
+        return fitted || (out + '…');
+      }
+
+      function draw() {
+        const bandH = P.bandH;
+        /* 逻辑画布宽度：index 里信息行的可用宽度是 maxW（= 谱面行宽），
+           默认「一行最大宽度」16 拍 = 4 个 4/4 小节 → 4 × 16 × 90 = 5760px。
+           这里必须用同一个基准，否则居中的位置和 index 对不上。
+           （显示时再按可见区域缩放，见下面 fitH/fitW。） */
+        const W = Math.max(400, Math.round(P.canvasW) || 5760);
+        if (cv.width !== W) cv.width = W;
+        /* 画布高度跟着内容走 */
+        const needH = bandH + 40 + Math.max(0, P.refRows) * (refRowH + 12) + 60;
+        if (cv.height !== needH) cv.height = needH;
+        const H = cv.height;
+        /* 把整块画布缩放到能完整看见：按可用高度等比缩小 CSS 显示尺寸。
+           只改显示尺寸，不动像素缓冲（cv.width/height 是绘图坐标系），
+           所以读数与鼠标换算都不受影响。
+           注意变量名别和下面布局用的 availW 撞车。 */
+        const stageEl = cv.parentElement;
+        const fitH = Math.max(200, (stageEl ? stageEl.clientHeight : 0) - 12);
+        const fitW = Math.max(200, (stageEl ? stageEl.clientWidth : 0) - 12);
+        /* zoom = 0 表示自适应；> 0 时按该倍率固定显示（1 = 原始像素） */
+        const kAuto = Math.min(1, fitH / H, fitW / W);
+        lastAutoK = kAuto;
+        const k = zoomFactor > 0 ? zoomFactor : kAuto;
+        cv.style.width = Math.round(W * k) + 'px';
+        cv.style.height = Math.round(H * k) + 'px';
+        const zl = document.getElementById('zoomLabel');
+        if (zl) zl.textContent = zoomFactor > 0 ? (Math.round(k * 100) + '%') : ('自动 ' + Math.round(kAuto * 100) + '%');
+
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#151515';
+        ctx.fillRect(0, 0, W, H);
+
+        /* 标题栏背景：棋盘 + 上下金色分隔线（与 index 同一套几何）
+           深色打底 + 只画浅色格，避免逐格交替在缩放后露出细缝 */
+        {
+          const cell = bandH / P.checkerRows;
+          const cols = Math.ceil(W / cell) + 1;
+          ctx.fillStyle = P.ckColorA;
+          ctx.fillRect(0, 0, W, bandH);
+          ctx.fillStyle = P.ckColorB;
+          const bc = 0.4;
+          for (let r = 0; r < P.checkerRows; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (((r + c) & 1) === 0) continue;
+              ctx.fillRect(c * cell - bc, r * cell - bc, cell + bc * 2, cell + bc * 2);
+            }
+          }
+          const goldH = cell * P.goldRatio;
+          ctx.fillStyle = P.goldColor;
+          ctx.fillRect(0, 0, W, goldH);
+          ctx.fillRect(0, bandH - goldH, W, goldH);
+        }
+
+        /* 标题栏范围辅助线 */
+        if (document.getElementById('ckGrid').checked) {
+          ctx.strokeStyle = 'rgba(240,196,105,0.5)';
+          ctx.setLineDash([7, 5]);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, bandH + 0.5);
+          ctx.lineTo(W, bandH + 0.5);
+          ctx.moveTo(0, P.row1CY + 0.5);
+          ctx.lineTo(W, P.row1CY + 0.5);
+          ctx.moveTo(0, P.row2CY + 0.5);
+          ctx.lineTo(W, P.row2CY + 0.5);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#8d8578';
+          ctx.font = '13px Consolas, monospace';
+          ctx.fillText('标题栏底 y=' + bandH, 6, bandH + 16);
+          ctx.fillText('第一行中线 ' + P.row1CY, 150, P.row1CY - 4);
+          ctx.fillText('第二行中线 ' + P.row2CY, 150, P.row2CY - 4);
+        }
+
+        /* ---------- 第一行：标题（与 index 一样按可用宽度适配） ---------- */
+        const titleFont = `${P.titleSize}px ${TITLE_FONT_FAMILY}`;
+        const titleMaxW = Math.max(120, W - 2 * P.minMargin);
+        const title = fitTextToWidth(String(P.titleText), titleFont, titleMaxW);
+        outlinedText(title, W / 2 + P.titleDX, P.row1CY, titleFont, 'center', P.titleOutline);
+
+        /* ---------- 副标题（SUBTITLE）：同一字体、字号更小、独立一行 ---------- */
+        if (P.subOn && String(P.subText).trim()) {
+          const subFont = `${P.subSize}px ${TITLE_FONT_FAMILY}`;
+          const subTxt = fitTextToWidth(String(P.subText), subFont, titleMaxW);
+          outlinedText(subTxt, W / 2 + P.titleDX, P.subCY, subFont, 'center', P.titleOutline);
+        }
+
+        /* ---------- 第二行：面板 + 「连击数 + 分歧图标」横向排列 ---------- */
+        const ps = panelSize();
+        const cs = comboSize();
+        const anno = document.getElementById('ckAnno').checked ? String(P.annoText) : '';
+        /* 合并显示时三个分歧各出一个 mini taiko 横向排列，分歧标识挂各自鼓下方。
+           非合并显示时【没有】鼓下方的图标 —— 随机/颠倒图标归标注块，只画一次。 */
+        const iconSrc = P.annoIcon === 1 ? img.random : (P.annoIcon === 2 ? img.abekobe : null);
+        const branchIcons = P.showBranch
+          ? [img.branchN, img.branchE, img.branchM]
+          : [];
+        const comboList = P.showBranch
+          ? [P.branchComboN, P.branchComboE, P.branchComboM]
+          : [P.comboCount];
+        const iconAt = (i) => (P.showBranch ? branchIcons[i] : null);
+        const iconHAt = (i) => (P.showBranch ? P.branchIconH : 0);
+
+        /* 单个 combo 的占用宽度：与 index.html 的 measureComboBadge 同一算法 */
+        const comboWOf = (n) => {
+          const atlas = img.number;
+          const hasA = atlas && atlas.complete && atlas.naturalWidth > 0 && atlas.naturalHeight > 0;
+          const text = intOf(n);
+          const ga = hasA ? (atlas.naturalWidth / 10) / atlas.naturalHeight : 0.85;
+          const dw = P.digitH * ga;
+          const rowW = dw + dw * P.digitAdv * Math.max(0, text.length - 1);
+          return Math.max(P.drumW, rowW);
+        };
+
+        /* 与 index.html 同一套算法。鼓与数字【锁定原始尺寸，永不缩放】；
+           只有分歧/随机图标会在空间不够时缩小；文字超宽时只缩文字字号。 */
+        const buildLayout2 = (iconScale, annoFontPx, withAnno) => {
+          let blocksW = 0;
+          let maxIconH = 0;
+          const list = comboList.map((combo, i) => {
+            const icon = iconAt(i);
+            const baseH = iconHAt(i);
+            const ok = !!(icon && icon.complete && icon.naturalWidth > 0 && icon.naturalHeight > 0 && baseH > 0);
+            const ih = ok ? baseH * iconScale : 0;
+            /* 标识宽：调参值 > 0 时用它，否则按贴图比例 */
+            const iwRaw = ok ? ih * icon.naturalWidth / icon.naturalHeight : 0;
+            const iw = (ok && P.branchIconW > 0) ? P.branchIconW * iconScale : iwRaw;
+            const cw = comboWOf(combo);             // 鼓与数字原始尺寸，不缩放
+            if (ih > maxIconH) maxIconH = ih;
+            blocksW += Math.max(cw, iw);
+            return { icon, ok, ih, iw, cw, combo, w: Math.max(cw, iw) };
+          });
+          blocksW += P.branchItemGap * Math.max(0, list.length - 1);
+          const textW = (withAnno && anno) ? measure(anno, `${annoFontPx}px ${TITLE_FONT_FAMILY}`) : 0;
+          const annoImgW = (withAnno && annoIconOk) ? annoIconW : 0;
+          const annoW = (annoImgW || textW)
+            ? annoImgW + (annoImgW && textW ? P.annoIconGap : 0) + textW
+            : 0;
+          return { list, blocksW, maxIconH, annoImgW, textW, annoW,
+            rowW: blocksW + (annoW ? P.annoLeadGap + annoW : 0) };
+        };
+
+        /* 与 index.html 同源：标注区用随机/颠倒图标（唯一绘制处） */
+        const annoIconOk = !!(iconSrc && iconSrc.complete && iconSrc.naturalWidth > 0 && iconSrc.naturalHeight > 0 && P.annoIconH > 0);
+        const annoIconW = annoIconOk ? P.annoIconH * iconSrc.naturalWidth / iconSrc.naturalHeight : 0;
+
+        const availW = W - 2 * P.minMargin;
+        const belowRoom = P.bandH - P.minMargin - P.row2CY;
+        const fixedPanelW2 = ps.w + (ps.w ? P.rowGap : 0);
+        /* 图标尺寸固定，不随标题栏高度缩放 —— 标题栏变矮只可能让内容越界，
+           由读数区的溢出提示来提醒，而不是把标识压小。 */
+        const iconScale = 1;
+        /* 信息行新增：饼状图 → 谱面时长 → 长条时长 → bpm（与 index.html 同一顺序）
+           分歧谱不画饼图。
+           注意这段要在算「标注可用宽度 roomW」之前算出来 —— index 的 room
+           里减掉了 fixedSegW，这里漏掉就会让标注字号偏大、第二行比 index 宽。 */
+        const infoFont = `${P.infoSize}px ${TITLE_FONT_FAMILY}`;
+        const longFont = `bold ${P.longSize}px ${TITLE_FONT_FAMILY}`;
+        const showPie = !P.hasBranch && P.pieR > 0;
+        const pieW = showPie ? Math.round(P.pieR * 5.6) : 0;
+        const infoSegs = [];
+        const longBaseH = P.longSize * P.longRatio;
+        const longPadL = P.longSize * P.longPadL;
+        const longPadR = P.longSize * P.longPadR;
+        if (P.durationText) infoSegs.push({ text: P.durationText, font: infoFont });
+        if (P.longText) {
+          infoSegs.push({
+            text: P.longText, font: longFont, fill: P.longColor,
+            base: { h: longBaseH, padL: longPadL, padR: longPadR }
+          });
+        }
+        if (P.bpmText) infoSegs.push({ text: P.bpmText, font: infoFont });
+        for (const sg of infoSegs) {
+          const tw = measure(sg.text, sg.font);
+          sg.w = sg.base ? tw + sg.base.padL + sg.base.padR + sg.base.h * 2 : tw;
+        }
+        const infoW = infoSegs.reduce((a, sg) => a + sg.w, 0) +
+          P.infoGap * Math.max(0, infoSegs.length - 1);
+        const fixedSegW = (pieW ? pieW + P.infoGap : 0) + (infoW ? infoW + P.infoGap : 0);
+
+        /* 宽度：图标缩到高度上限后仍超宽，就压文字字号。
+           roomW 必须扣掉 fixedSegW（饼图 + 时长/bpm），与 index 的 room 对齐。 */
+        let L2 = buildLayout2(iconScale, P.annoSize, true);
+        let annoFontPx = P.annoSize;
+        const roomW = availW - fixedPanelW2 - fixedSegW - L2.blocksW -
+          (L2.annoW ? P.annoLeadGap : 0);
+        if (L2.annoW > 0 && roomW < L2.annoW) {
+          const k = Math.max(P.row2MinScale, Math.max(0, roomW - L2.annoImgW) / Math.max(1, L2.textW));
+          annoFontPx = Math.max(10, Math.round(P.annoSize * k));
+          L2 = buildLayout2(iconScale, annoFontPx, true);
+        }
+        const layout2 = L2.list;
+        const annoFont = `${annoFontPx}px ${TITLE_FONT_FAMILY}`;
+        const annoW = L2.annoW;
+        const maxIconH = L2.maxIconH;
+
+        /* 整行宽度 = 难度面板 + combo组 + 饼图 + 时长/长条/bpm + 标注 */
+        const row2W = fixedPanelW2 +
+          L2.blocksW + (L2.blocksW ? P.infoGap : 0) + fixedSegW +
+          (L2.annoW ? P.annoLeadGap + L2.annoW : 0);
+        const row2X = Math.max(P.minMargin, (W - row2W) / 2);
+        boxes = { iconScale, annoFontPx, row2W, availW, belowRoom, rowCount: comboList.length };
+
+        let cursor = row2X;
+
+        /* 难度面板：以鼓的中心对齐 */
+        const panel = img.panel[Math.round(P.courseValue)] || img.panel[0];
+        const panelX = cursor + P.panelLeft;
+        const panelY = P.row2CY - ps.h / 2;
+        if (panel && panel.complete && panel.naturalWidth > 0) {
+          ctx.drawImage(panel, panelX, panelY, ps.w, ps.h);
+        } else {
+          ctx.fillStyle = '#7a2a6a';
+          ctx.fillRect(panelX, panelY, ps.w, ps.h);
+        }
+        boxes.panel = { x: panelX, y: panelY, w: ps.w, h: ps.h };
+
+        /* 等级数字（贴在星星右侧） */
+        const lv = intOf(P.levelText);
+        const na = img.levelNumber;
+        if (lv !== '0' && na && na.complete && na.naturalWidth > 0 && na.naturalHeight > 0) {
+          const dH = P.levelH;
+          const gw = na.naturalWidth / 10;
+          const dW = dH * (gw / na.naturalHeight);
+          const adv = dW * P.levelAdv;
+          const total = dW + adv * Math.max(0, lv.length - 1);
+          const cx = panelX + ps.w * P.levelCX;
+          const cy = panelY + ps.h * P.levelCY;
+          const sx = cx - total / 2;
+          const top = cy - dH / 2;
+          const iy = na.naturalHeight * 0.06;
+          const ih = na.naturalHeight - iy * 2;
+          for (let i = 0; i < lv.length; i++) {
+            const d = lv.charCodeAt(i) - 48;
+            if (d < 0 || d > 9) continue;
+            ctx.drawImage(na, d * gw, iy, gw, ih, sx + i * adv, top, dW, dH);
+          }
+          boxes.level = { x: sx, y: top, w: total, h: dH };
+        }
+
+        /* 分歧图标：贴在难度面板左上角（仅当「显示分歧图标」开启） */
+        const mark = img.branchMark;
+        if (P.markOn && P.markH > 0 && mark && mark.complete &&
+          mark.naturalWidth > 0 && mark.naturalHeight > 0) {
+          const mh = P.markH;
+          const mw = mh * mark.naturalWidth / mark.naturalHeight;
+          const mx = panelX + P.markDX;
+          const my = panelY + P.markDY;
+          ctx.drawImage(mark, mx, my, mw, mh);
+          boxes.mark = { x: mx, y: my, w: mw, h: mh };
+        }
+        cursor += ps.w + P.rowGap;
+
+        /* 各 combo 块：横向排列。鼓与数字锁定原始尺寸（不缩放），
+           分歧图标挂在该鼓下方，可再用 branchIconDX/DY 微调。 */
+        const colX = cursor;
+        let blockX = colX;
+        layout2.forEach((o, i) => {
+          const drumW = P.drumW;
+          const drumH = P.drumH;
+          const digitH = P.digitH;
+          const labelW = P.labelW;
+          /* 鼓心：块内以「鼓宽」居中（与 index.html 的 badgeX + comboW/2 一致） */
+          const drumCX = blockX + (o.w - o.cw) / 2 + o.cw / 2;
+
+          /* 鼓 */
+          const drumX = drumCX - drumW / 2;
+          const drumY = P.row2CY - drumH / 2;
+          const dm = img.drum;
+          if (dm && dm.complete && dm.naturalWidth > 0) {
+            ctx.drawImage(dm, drumX, drumY, drumW, drumH);
+          } else {
+            ctx.fillStyle = '#e6d3ae';
+            ctx.beginPath();
+            ctx.ellipse(drumCX, P.row2CY, drumW / 2, drumH / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (i === 0) boxes.drum = { x: drumX, y: drumY, w: drumW, h: drumH };
+
+          /* 数字 */
+          const text = intOf(o.combo);
+          const num = img.number;
+          const digitTop = drumY + P.digitCY - digitH / 2;
+          if (num && num.complete && num.naturalWidth > 0) {
+            const gw = num.naturalWidth / 10;
+            const gw2 = digitH * (gw / num.naturalHeight);
+            const adv = gw2 * P.digitAdv;
+            const drawn = gw2 + adv * Math.max(0, text.length - 1);
+            const sx = drumCX - drawn / 2;
+            const iy = num.naturalHeight * 0.06;
+            const ih = num.naturalHeight - iy * 2;
+            /* 与 index 的 paintComboBadge 一致：数字带一层柔和投影 */
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.45)';
+            ctx.shadowBlur = Math.max(4, digitH * 0.10);
+            ctx.shadowOffsetY = Math.max(1, digitH * 0.02);
+            for (let k = 0; k < text.length; k++) {
+              const d = text.charCodeAt(k) - 48;
+              if (d < 0 || d > 9) continue;
+              ctx.drawImage(num, d * gw, iy, gw, ih, sx + k * adv, digitTop, gw2, digitH);
+            }
+            ctx.restore();
+            if (i === 0) boxes.digits = { x: sx, y: digitTop, w: drawn, h: digitH };
+          }
+
+          /* 「コンボ」字样 */
+          const ct = img.comboText;
+          if (labelW > 0 && ct && ct.complete && ct.naturalWidth > 0) {
+            const lh = labelW * ct.naturalHeight / ct.naturalWidth;
+            const ly = digitTop + digitH + P.labelGap;
+            ctx.drawImage(ct, drumCX - labelW / 2, ly, labelW, lh);
+            if (i === 0) boxes.label = { x: drumCX - labelW / 2, y: ly, w: labelW, h: lh };
+          }
+
+          /* 分歧标识挂在同一个鼓的「コンボ」字样下方（鼓底之下），
+             横向与该鼓对齐，再叠加 branchIconDX/DY 微调。
+             非合并显示时没有这一步（o.ok 为 false），随机/颠倒图标在标注块画。 */
+          if (o.ok) {
+            const iconCy = P.row2CY + drumH / 2 + o.ih / 2 + P.branchIconDY;
+            const ix = drumCX - o.iw / 2 + P.branchIconDX;
+            ctx.drawImage(o.icon, ix, iconCy - o.ih / 2, o.iw, o.ih);
+            if (i === 0) boxes.icon = { x: ix, y: iconCy - o.ih / 2, w: o.iw, h: o.ih };
+          }
+
+          blockX += o.w + P.branchItemGap;
+        });
+        let ax = layout2.length ? blockX - P.branchItemGap : cursor;
+
+        /* 饼状图：咚 / 咔 / 紫 的占比，饼心与行中心对齐 */
+        if (pieW > 0) {
+          ax += P.infoGap;
+          const src = { don: P.pieDon, kat: P.pieKat, ox: P.pieOx };
+          const used = pieDraw(ctx, ax + P.pieR, P.row2CY, P.pieR, src, TITLE_FONT_FAMILY);
+          boxes.pie = { x: ax, y: P.row2CY - P.pieR, w: Math.max(used, pieW), h: P.pieR * 2 };
+          ax += Math.max(used, pieW);
+        }
+
+        /* 谱面时长 → 长条时长 → bpm。
+           长条时长是黑字无描边，其余走白字黑边，按 sg.fill 分流。 */
+        for (const sg of infoSegs) {
+          ax += P.infoGap;
+          if (sg.base) {
+            /* 底板图层自低到高：l3（尾）→ l2（身）→ l1（头）；
+               文字白字黑边，居中于「l2 + l3」的可见范围 */
+            const bh = sg.base.h;
+            const p1 = img.l1, p2 = img.l2, p3 = img.l3;
+            const unit = (p1 && p1.naturalHeight > 0) ? bh / p1.naturalHeight : 1;
+            const w1 = p1 ? p1.naturalWidth * unit : bh;
+            const w3 = p3 ? p3.naturalWidth * unit : bh;
+            const bodyX = ax + w1 * P.longHeadOv;
+            const bodyR = ax + sg.w - w3 * P.longTailOv;
+            const bodyW = Math.max(0, bodyR - bodyX);
+            if (p1.complete && p1.naturalWidth > 0 && p2.complete && p2.naturalWidth > 0 &&
+              p3.complete && p3.naturalWidth > 0) {
+              const top = P.row2CY - bh / 2;
+              const pat = ctx.createPattern(p2, 'repeat-x');
+              if (pat && typeof pat.setTransform === 'function' && typeof DOMMatrix === 'function') {
+                pat.setTransform(new DOMMatrix([unit, 0, 0, unit, bodyX, top]));
+              }
+              ctx.drawImage(p3, ax + sg.w - w3, top, w3, bh);
+              ctx.save();
+              ctx.fillStyle = pat || p2;
+              ctx.fillRect(bodyX, top, bodyW, bh);
+              ctx.restore();
+              ctx.drawImage(p1, ax, top, w1, bh);
+            }
+            const textX = bodyX + (bodyW - (sg.w - sg.base.padL - sg.base.padR)) / 2
+              + P.longShift * bh;
+            outlinedText(sg.text, textX, P.row2CY, sg.font, 'left', P.titleOutline);
+          } else if (sg.fill) {
+            /* 纯色字（无描边、无底板） */
+            ctx.save();
+            ctx.font = sg.font;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = sg.fill;
+            ctx.fillText(sg.text, ax, P.row2CY);
+            ctx.restore();
+          } else {
+            outlinedText(sg.text, ax, P.row2CY, sg.font, 'left', P.titleOutline);
+          }
+          ax += sg.w;
+        }
+
+        /* 标注：跟在 combo 组后面，同一行（图标 + 文字）。
+           随机/颠倒图标【只在这里画一次】，且与文字同一水平线。 */
+        if (annoW > 0) {
+          ax += P.annoLeadGap;
+          if (L2.annoImgW > 0) {
+            const ih = P.annoIconH;
+            const iy = P.row2CY + ih / 2 + P.annoIconDY;
+            ctx.drawImage(iconSrc, ax, iy - ih / 2, L2.annoImgW, ih);
+            boxes.annoIcon = { x: ax, y: iy - ih / 2, w: L2.annoImgW, h: ih };
+            ax += L2.annoImgW + (L2.textW ? P.annoIconGap : 0);
+          }
+          if (anno) {
+            outlinedText(anno, ax, P.row2CY, annoFont, 'left', P.titleOutline);
+            boxes.anno = { x: ax, y: P.row2CY - annoFontPx / 2, w: L2.textW, h: annoFontPx };
+          }
+        }
+        /* 整组的外接框：鼓顶 → 分歧标识底（含 branchIconDY 偏移）。
+           漏掉偏移会让溢出提示少报，所以这里必须带上。 */
+        const blockTopY = P.row2CY - P.drumH / 2;
+        const blockBottomY = P.row2CY + P.drumH / 2 + maxIconH + P.branchIconDY;
+        boxes.row2 = {
+          x: row2X, y: blockTopY, w: row2W,
+          h: Math.max(ps.h, blockBottomY - blockTopY)
+        };
+        boxes.blockBottomY = blockBottomY;
+
+        /* ---------- 参照小节：4 个空的 4/4 小节 ---------- */
+        if (document.getElementById('ckMeasures').checked) {
+          drawRefMeasures(bandH);
+        }
+
+        /* ---------- 读数 ---------- */
+        drawReadout(W, bandH, ps, cs);
+        /* ---------- 选中框 ---------- */
+        drawSelection();
+      }
+
+      function drawRefMeasures(bandH) {
+        const rows = Math.max(0, Math.round(P.refRows));
+        for (let r = 0; r < rows; r++) {
+          const y0 = bandH + 40 + r * (refRowH + 12);
+          const s = P.refScale;
+          const x0 = P.refX;
+          const W = cv.width;
+          /* 轨道底色 */
+          ctx.fillStyle = '#272727';
+          ctx.fillRect(x0, y0, W - x0, refFixedH);
+          /* 底部黑条 + 灰条（“显示轨道”开启时的样子） */
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(x0, y0 + refFixedH, W - x0, refDecoBlack);
+          ctx.fillStyle = '#818181';
+          ctx.fillRect(x0, y0 + refFixedH + refDecoBlack, W - x0, refDecoGray);
+          /* 4 个小节，每节 16 个 16 分格；每格画一条线，含最后一条收尾小节线 */
+          const gap = 90 * s;
+          const lead = 24;
+          for (let m = 0; m < 4; m++) {
+            for (let i = 0; i <= 16; i++) {
+              const col = m * 16 + i;
+              const x = x0 + col * gap + lead;
+              const isBar = (i === 0) || (m === 3 && i === 16);   // 小节起点 + 末尾收尾线
+              if (isBar) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x - 2.5, y0, 5, refFixedH + refDecoBlack + refDecoGray);
+                if (i === 0) {
+                  /* 小节号：与 index.html 同款 —— 灰条内、贴小节线左侧，
+                     先画底框，再白描边 + 黑字（不带斜体）。 */
+                  const mnText = String(m + 1);
+                  ctx.font = 'bold ' + P.mnSize + 'px ' + FZ_FONT_FAMILY;
+                  ctx.textAlign = 'right';
+                  ctx.textBaseline = 'middle';
+                  ctx.lineJoin = 'round';
+                  const mnY = y0 + refFixedH + refDecoBlack + refDecoGray / 2;
+                  const tw = measure(mnText, ctx.font);
+                  ctx.font = 'bold ' + P.mnSize + 'px ' + FZ_FONT_FAMILY;   // measure 内部 restore 过，这里再明确一次
+                  const boxRight = x - P.mnGap;
+                  const textX = boxRight - P.mnPadX;
+                  ctx.fillStyle = P.mnBG;
+                  ctx.fillRect(
+                    textX - tw - P.mnPadX,
+                    mnY - P.mnSize / 2 - P.mnPadY,
+                    tw + P.mnPadX * 2,
+                    P.mnSize + P.mnPadY * 2
+                  );
+                  if (P.mnStroke > 0) {
+                    ctx.strokeStyle = P.mnStrokeColor;
+                    ctx.lineWidth = P.mnStroke;
+                    ctx.strokeText(mnText, textX, mnY);
+                  }
+                  ctx.fillStyle = P.mnColor;
+                  ctx.fillText(mnText, textX, mnY);
+                }
+              } else {
+                /* 弱分格线 */
+                ctx.strokeStyle = 'rgba(255,255,255,' + (i % 4 === 0 ? 0.35 : 0.16) + ')';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x + 0.5, y0 + 6);
+                ctx.lineTo(x + 0.5, y0 + refFixedH - 6);
+                ctx.stroke();
+              }
+            }
+          }
+          /* 说明文字放在灰条下方，避免压在灰条上看不清 */
+          ctx.fillStyle = '#b9ae9c';
+          ctx.font = '13px Consolas, monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText('参照：4 × 空 4/4 小节　16 分格间距 ' + (90 * s).toFixed(0) + 'px　轨道高 '
+            + refFixedH + ' + ' + refDecoBlack + ' + ' + refDecoGray + ' = ' + refRowH,
+            x0 + 4, y0 + refRowH + 4);
+        }
+      }
+
+      function drawReadout(W, bandH, ps, cs) {
+        const overflow = boxes.row2 ? (boxes.row2.x + boxes.row2.w) - cv.width : 0;
+        /* 纵向：整组底边（含标注）超出标题栏多少 */
+        const vOver = boxes.blockBottomY !== undefined ? boxes.blockBottomY - P.bandH : 0;
+        const L = [
+          '标题栏 ' + bandH + '　第一行 y=' + P.row1CY + '　第二行 y=' + P.row2CY,
+          '难度面板 ' + ps.w.toFixed(0) + '×' + ps.h.toFixed(0) + '   x ' + (boxes.panel ? boxes.panel.x.toFixed(0) : '-'),
+          '等级数字 ' + (boxes.level ? boxes.level.w.toFixed(0) + '×' + boxes.level.h.toFixed(0) : '（关闭）'),
+          '鼓 ' + P.drumW + '×' + P.drumH + '（锁定原始尺寸，永不缩放）'
+            + '　数字高 ' + P.digitH,
+          'combo 块 ' + (boxes.rowCount || 1) + ' 个　第一个 combo ' + (P.showBranch ? P.branchComboN : P.comboCount),
+          '第二行总宽 ' + (boxes.row2 ? boxes.row2.w.toFixed(0) : '-') + '　整组高 ' + (boxes.row2 ? boxes.row2.h.toFixed(0) : '-'),
+          '图标 ' + (P.showBranch
+            ? '分歧标识 ' + (boxes.icon ? boxes.icon.w.toFixed(0) + '×' + boxes.icon.h.toFixed(0) : '-')
+            : (P.annoIcon === 1 ? '随机 ' : P.annoIcon === 2 ? '颠倒 ' : '无 ')
+              + (boxes.annoIcon ? boxes.annoIcon.w.toFixed(0) + '×' + boxes.annoIcon.h.toFixed(0) : ''))
+            + (boxes.anno ? '　标注字号 ' + (boxes.annoFontPx || P.annoSize) : ''),
+          '缩放 图标×' + (boxes.iconScale !== undefined ? boxes.iconScale.toFixed(3) : '1')
+            + '　横向可用 ' + (boxes.availW ? boxes.availW.toFixed(0) : '-')
+            + '　中线以下可用 ' + (boxes.belowRoom ? boxes.belowRoom.toFixed(0) : '-')
+            + (overflow > 0.5 ? '　⚠ 横向超出 ' + overflow.toFixed(0) + 'px' : '')
+            + (vOver > 0.5 ? '　⚠ 纵向超出标题栏 ' + vOver.toFixed(0) + 'px' : '　✓ 未超出'),
+          '拖动对象：' + DRAG_NAMES[dragTarget] + '（Tab 切换）'
+        ];
+        ctx.fillStyle = 'rgba(0,0,0,0.62)';
+        ctx.fillRect(0, 0, 700, 20 + L.length * 15);
+        ctx.fillStyle = '#f0c469';
+        ctx.font = '13px Consolas, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        L.forEach((s, i) => ctx.fillText(s, 7, 8 + i * 15));
+      }
+
+      function drawSelection() {
+        const key = ['', 'title', 'panel', 'combo', 'anno', 'row2'][dragTarget];
+        if (!key) return;
+        let b = null;
+        if (key === 'title') {
+          const w = measure('Nosferatu', `${P.titleSize}px ${TITLE_FONT_FAMILY}`);
+          b = { x: cv.width / 2 + P.titleDX - w / 2, y: P.row1CY - P.titleSize / 2, w, h: P.titleSize };
+        } else b = boxes[key];
+        if (!b) return;
+        ctx.save();
+        ctx.strokeStyle = '#4fc3f7';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.restore();
+      }
+
+      /* ============ 拖拽 ============ */
+      cv.addEventListener('mousedown', (e) => {
+        const r = cv.getBoundingClientRect();
+        const x = (e.clientX - r.left) * cv.width / r.width;
+        const y = (e.clientY - r.top) * cv.height / r.height;
+        /* 命中测试，选中则开始拖拽 */
+        const order = ['title', 'panel', 'combo', 'anno'];
+        for (let i = 0; i < order.length; i++) {
+          const b = order[i] === 'title'
+            ? (() => { const w = measure('Nosferatu', `${P.titleSize}px ${TITLE_FONT_FAMILY}`); return { x: cv.width / 2 + P.titleDX - w / 2, y: P.row1CY - P.titleSize / 2, w, h: P.titleSize }; })()
+            : boxes[order[i]];
+          if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+            dragTarget = i + 1;
+            dragging = true;
+            dragStart = { x, y, row1CY: P.row1CY, row2CY: P.row2CY, panelLeft: P.panelLeft, titleDX: P.titleDX };
+            refreshList();
+            return;
+          }
+        }
+      });
+
+      cv.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const r = cv.getBoundingClientRect();
+        const x = (e.clientX - r.left) * cv.width / r.width;
+        const y = (e.clientY - r.top) * cv.height / r.height;
+        const dx = x - dragStart.x, dy = y - dragStart.y;
+        if (dragTarget === 1) { P.row1CY = Math.round(dragStart.row1CY + dy); P.titleDX = Math.round(dragStart.titleDX + dx); }
+        else if (dragTarget === 2) { P.panelLeft = Math.round(dragStart.panelLeft + dx); P.row2CY = Math.round(dragStart.row2CY + dy); }
+        else if (dragTarget === 3 || dragTarget === 4) { P.row2CY = Math.round(dragStart.row2CY + dy); }
+        refresh();
+      });
+      window.addEventListener('mouseup', () => { dragging = false; });
+
+      /* ============ 参数列表 ============ */
+      const rowsEl = document.getElementById('rows');
+
+      function buildRows() {
+        rowsEl.innerHTML = '';
+        DEFS.forEach((d) => {
+          if (d.sep) {
+            const t = document.createElement('h2');
+            t.textContent = d.sep;
+            rowsEl.appendChild(t);
+            return;
+          }
+          const idx = params.indexOf(d);
+          const r = document.createElement('div');
+          r.className = 'row' + (idx === sel ? ' active' : '');
+          r.dataset.idx = idx;
+          const def = d.text ? '' : fmt(d.v);
+          const cn = d.cn ? '<span class="cn">' + d.cn + '</span>' : '';
+          r.innerHTML = '<span class="k">' + d.name + cn + '</span>'
+            + '<span class="v" id="v-' + d.k + '">' + fmt(P[d.k]) + '</span>'
+            + '<span class="d">' + def + '</span>';
+          r.addEventListener('click', () => {
+            /* 文本类参数都要能编辑 —— 以前这里一律去编辑「标注内容」，
+               导致字色 / 描边色等文本参数点了没反应、根本改不了。
+               特殊处理：annoText 顺带给出「多项用两个空格分隔」的提示。 */
+            if (d.text) {
+              const hint = (d.k === 'annoText')
+                ? '（多项之间用两个空格分隔）' : '';
+              const cur = String(P[d.k] == null ? '' : P[d.k]);
+              const v = prompt(d.name + hint + '：', cur);
+              if (v !== null) {
+                P[d.k] = d.k === 'annoText' || v.length ? v : cur;
+                refresh();
+              }
+              return;
+            }
+            sel = idx;
+            refresh();
+          });
+          rowsEl.appendChild(r);
+        });
+        refreshList();
+      }
+
+      function refreshList() {
+        Array.from(rowsEl.querySelectorAll('.row')).forEach(r => {
+          r.classList.toggle('active', Number(r.dataset.idx) === sel);
+        });
+        params.forEach(d => {
+          const el = document.getElementById('v-' + d.k);
+          if (el) el.textContent = fmt(P[d.k]);
+        });
+      }
+
+      function refresh() { refreshList(); draw(); }
+
+      function clamp(d, v) {
+        if (d.text) return v;
+        if (d.int) v = Math.round(v);
+        return Math.max(d.min, Math.min(d.max, v));
+      }
+
+      function nudge(dir, mult) {
+        const d = params[sel];
+        if (!d || d.text) return;
+        P[d.k] = clamp(d, P[d.k] + dir * d.step * mult);
+        refresh();
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          dragTarget = (dragTarget + 1) % DRAG_NAMES.length;
+          refresh();
+          return;
+        }
+        const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+        if (keys.indexOf(e.key) === -1) return;
+        e.preventDefault();
+        const mult = e.shiftKey ? 10 : (e.altKey ? 0.1 : 1);
+        if (e.key === 'ArrowUp') { sel = (sel - 1 + params.length) % params.length; refresh(); }
+        else if (e.key === 'ArrowDown') { sel = (sel + 1) % params.length; refresh(); }
+        else if (e.key === 'ArrowLeft') nudge(-1, mult);
+        else if (e.key === 'ArrowRight') nudge(1, mult);
+      });
+
+      /* 显示缩放：自适应 / 1:1 / 逐步放大缩小 */
+      document.getElementById('btnZoomAuto').addEventListener('click', () => {
+        zoomFactor = 0; safeDraw();
+      });
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        const base = zoomFactor > 0 ? zoomFactor : lastAutoK;
+        zoomFactor = Math.min(2, Math.round((base + 0.1) * 100) / 100); safeDraw();
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        const base = zoomFactor > 0 ? zoomFactor : lastAutoK;
+        zoomFactor = Math.max(0.2, Math.round((base - 0.1) * 100) / 100); safeDraw();
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {        params.forEach(d => { P[d.k] = d.v; });
+        refresh();
+      });
+      document.getElementById('btnReload').addEventListener('click', loadAll);
+      document.getElementById('ckAnno').addEventListener('change', draw);
+      document.getElementById('ckInvert').addEventListener('change', draw);
+      document.getElementById('ckGrid').addEventListener('change', draw);
+      document.getElementById('ckMeasures').addEventListener('change', draw);
+      document.getElementById('ckBranch').addEventListener('change', (e) => {
+        P.markOn = e.target.checked ? 1 : 0;
+        refresh();
+      });
+
+      /* 谱面载入：默认先试 example.tja，不成再试 branch_example.tja
+         （后者带分歧，用来检查难度版左上角的分歧图标）。 */
+      document.getElementById('btnTjaA').addEventListener('click', () => {
+        loadTjaFromUrl('example/example.tja', 'example.tja', 'Edit');
+      });
+      document.getElementById('btnTjaB').addEventListener('click', () => {
+        loadTjaFromUrl('example/branch_example.tja', 'branch_example.tja', 'Edit');
+      });
+      document.getElementById('btnTjaFile').addEventListener('click', () => {
+        document.getElementById('tjaFile').click();
+      });
+      document.getElementById('tjaFile').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const fr = new FileReader();
+        fr.onload = () => {
+          try { applyChart(parseTJAForTuner(String(fr.result), null), f.name); }
+          catch (err) {
+            const st = document.getElementById('tjaStatus');
+            if (st) { st.textContent = '解析失败：' + err.message; st.style.color = '#d98a6a'; }
+          }
+        };
+        fr.readAsText(f, 'utf-8');
+      });
+
+      document.getElementById('btnExport').addEventListener('click', () => {
+        const lines = [];
+        lines.push('# 标题栏调参结果');
+        DEFS.forEach(d => {
+          if (d.sep) { lines.push(''); lines.push('# ' + d.sep); return; }
+          const changed = (P[d.k] !== d.v);
+          lines.push(d.k + ' = ' + fmt(P[d.k]) + (changed ? '   ← 改动，默认 ' + fmt(d.v) : ''));
+        });
+        const out = document.getElementById('out');
+        out.value = lines.join('\n');
+        out.select();
+        try { document.execCommand('copy'); } catch (err) { /* 忽略 */ }
+        console.log(lines.join('\n'));
+      });
+
+      loadAll();
+      buildRows();
+      /* 脚本主体到此为止，之后任何异步回调都可以安全绘制 */
+      booted = true;
+      draw();
+      /* 启动后自动载入默认谱面：先 example.tja，失败再退到带分歧的那个 */
+      loadTjaFromUrl('example/example.tja', 'example.tja', 'Edit');
+      setInterval(safeDraw, 500);
+    })();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>tja-tools 渲染库自检</title></head>
+<body>
+<div id="probeResult">running</div>
+<script src="../tja-render/tja-render.js"></script>
+<script>
+/* 渲染库自检页：打开后看页面顶部那一行 PASS/FAIL。
+   改了 tja-tools 的绘制代码、重新 pnpm build 之后跑它，确认没有回归。 */
+(async () => {
+  const log = [], fail = [];
+  const ok = (name, cond, extra) => {
+    log.push((cond ? 'PASS ' : 'FAIL ') + name + (extra ? ' (' + extra + ')' : ''));
+    if (!cond) fail.push(name);
+  };
+  const HEAD = 'TITLE:Check\nSUBTITLE:--\nBPM:120\nCOURSE:Oni\nLEVEL:10\n#START\n';
+  const BODY = '1111,2222,3333,4444,\n1111,2222,3333,4444,\n';
+  const grab = cv => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+  const diff = (a, b) => {
+    let alpha = 0, color = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i + 3] !== b[i + 3]) alpha++;
+      else if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) color++;
+    }
+    return { alpha, color };
+  };
+  const same = d => d.alpha === 0 && d.color === 0;
+  const R = (text, opts) => TjaToolsRender.renderChart(text, opts).canvas;
+
+  try {
+    await TjaToolsRender.init();
+
+    /* 1) 文本层效果：变换后的图应与「直接写成变换后的字符」逐像素一致 */
+    const plain = R(HEAD + BODY + '#END', {});
+    ok('颠倒 == 直接写对调后的音符',
+      same(diff(grab(R(HEAD + BODY + '#END', { invert: true })),
+                grab(R(HEAD + '2222,1111,4444,3333,\n2222,1111,4444,3333,\n#END', {})))));
+    ok('大音符小化 == 直接写小音符',
+      same(diff(grab(R(HEAD + BODY + '#END', { smallify: true })),
+                grab(R(HEAD + '1111,2222,1111,2222,\n1111,2222,1111,2222,\n#END', {})))));
+    ok('随机(randomFn=0) == 颠倒',
+      same(diff(grab(R(HEAD + BODY + '#END', { random: true, randomFn: () => 0 })),
+                grab(R(HEAD + BODY + '#END', { invert: true })))));
+    ok('字母记法 o/x/O/X == 数字记法',
+      same(diff(grab(R(HEAD + 'oooo,xxxx,O000,X000,\n#END', {})),
+                grab(R(HEAD + '1111,2222,3000,4000,\n#END', {})))));
+    ok('开关真的改变了画面', !same(diff(grab(plain), grab(R(HEAD + BODY + '#END', { invert: true })))));
+
+    /* 2) HS 调整：纯横向缩放。
+       宽度 = ROW_LEADING(24) + BEAT_WIDTH×16×hs + ROW_TRAILING(24)，
+       把固定那 48 减掉之后，比值应当正好等于 hs；行数（高度）不该变。 */
+    const at = hs => R(HEAD + BODY + '#END', { hs });
+    const c1 = at(1), c2 = at(2), cHalf = at(0.5);
+    const base = c1.width - 48;
+    ok('HS=2 宽度翻倍', Math.abs((c2.width - 48) / base - 2) < 1e-9, c1.width + ' -> ' + c2.width);
+    ok('HS=0.5 宽度减半', Math.abs((cHalf.width - 48) / base - 0.5) < 1e-9, c1.width + ' -> ' + cHalf.width);
+    ok('HS 不改行数（高度不变）', c1.height === c2.height && c1.height === cHalf.height);
+    ok('HS 非法值（0）按 1 处理', at(0).width === c1.width);
+
+    /* 3) 行宽（TTROWBEAT，单位「拍」）：控件值生效；谱面自带 TTROWBEAT 时以谱面为准。
+       画布宽 = ROW_LEADING(24) + BEAT_WIDTH×行宽 + ROW_TRAILING(24)。 */
+    const plainText = HEAD + BODY + '#END';
+    const withHeader = HEAD.replace('#START\n', 'TTROWBEAT:32\n#START\n') + BODY + '#END';
+    ok('行宽生效（8 拍）', R(plainText, { rowBeat: 8 }).width === 48 + 48 * 8,
+      R(plainText, { rowBeat: 8 }).width + 'px');
+    ok('行宽生效（32 拍）', R(plainText, { rowBeat: 32 }).width === 48 + 48 * 32);
+    ok('谱面自带 TTROWBEAT 时以谱面为准', R(withHeader, { rowBeat: 8 }).width === 48 + 48 * 32);
+
+    /* 4) 宽度倍率（per-segment）：注重目视按 #SCROLL、流速固定按 fixedBpm/BPM 缩放间距；
+       并且在倍率模式下【断行也吃倍率】——一行按「有效拍数」Σ(拍数×倍率) 装，
+       与 TaikoImager 的像素断行同构。所以同一个行宽下，倍率大的谱面行数会变多。 */
+    const SCROLLTXT = HEAD + '1111,1111,\n#SCROLL 2\n1111,1111,\n#END';
+    const BPMTXT = HEAD + '1111,1111,\n#BPMCHANGE 240\n1111,1111,\n#END';
+    const hOf = (t, o) => R(t, o).height;
+    const wOf = (t, o) => R(t, o).width;
+    ok('注重目视：断行吃倍率（行数变多）',
+      hOf(SCROLLTXT, { rowBeat: 16, visualFocus: true }) > hOf(SCROLLTXT, { rowBeat: 16 }),
+      hOf(SCROLLTXT, { rowBeat: 16 }) + ' -> ' + hOf(SCROLLTXT, { rowBeat: 16, visualFocus: true }));
+    ok('注重目视关掉后行数回到原样', hOf(SCROLLTXT, { rowBeat: 16 }) === 112);
+    ok('流速固定：断行吃倍率（行数变多）',
+      hOf(BPMTXT, { rowBeat: 16, fixedBpm: 480 }) > hOf(BPMTXT, { rowBeat: 16 }),
+      hOf(BPMTXT, { rowBeat: 16 }) + ' -> ' + hOf(BPMTXT, { rowBeat: 16, fixedBpm: 480 }));
+    ok('流速固定关掉后行数回到原样', hOf(BPMTXT, { rowBeat: 16 }) === 112);
+    ok('倍率模式画布装得下最宽行', wOf(SCROLLTXT, { rowBeat: 16, visualFocus: true }) >= 792);
+
+    log.push(fail.length ? ('FAILED: ' + fail.join(', ')) : 'ALL PASS');
+  } catch (e) {
+    log.push('ERROR=' + (e && e.message ? e.message : e));
+  }
+  document.getElementById('probeResult').textContent = log.join(' | ');
+})();
+</script>
+</body>
+</html>

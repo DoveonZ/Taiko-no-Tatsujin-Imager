@@ -1,0 +1,14 @@
+# 本地备份与临时目录
+_backup/
+_tmp_combo/
+
+# 环境探针/调试临时文件
+_env_probe.js
+_env_probe.txt
+_probe_write.txt
+_dsh_noteskin_check.png
+
+# 系统文件
+Thumbs.db
+Desktop.ini
+.DS_Store
