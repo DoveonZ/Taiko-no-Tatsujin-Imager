@@ -918,24 +918,75 @@
       height: auto;
     }
 
-    /* Combo 徽章（透明背景）预览区。
-       用棋盘格衬底，透明区域一看就明白 —— 导出的 png 本身是透明的。 */
-    .mini-badge-section {
-      margin-top: 8px;
-    }
-    .mini-badge-section h2 {
-      font-size: 1rem;
-      margin: 0 0 8px;
-    }
-    .mini-badge-controls {
+    /* 歌曲名牌 + Combo 徽章合并页。
+       容器改成纵向 flex：子元素按 DOM 顺序自上而下排成四行，不再依赖
+       .app-container 的 grid-template-areas（那里没有这些新行）。
+       注意 #nameplateContainer 的内联 display:none 优先级更高，
+       页面显示时 JS 会把它清成 ''，才回到这里的 flex。 */
+    #nameplateContainer {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 第二行：素材预览窗口（Panel / Select / CourseSymbol ×3 / Crown / Score / Combo）
+       宽度规则：每个窗口 = 第一行（#nameplatePreview）宽度的 1/8。
+       第一行和本行都是块级、同父容器，所以 8 等分正好等于它的 1/8；
+       用 grid 固定 8 列并去掉 gap，避免间距把每格挤到小于 1/8。 */
+    .asset-preview-row {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 0;
+      align-items: stretch;
+    }
+    .asset-preview {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 6px;
+      border: 2px dashed var(--preview-border);
+      border-radius: var(--radius-sm);
+      background: var(--preview-bg);
+      /* 宽度交给 grid 的 1fr 决定（= 第一行的 1/8），高度统一。
+         canvas 显示时用 object-fit 缩放：
+           · Difficulty_Select 是竖长卡片（约 202×356），要够高才看得清点阵
+           · Crown / Score 只有 80×80，scale-down 保证它们不被放大糊掉 */
+      min-width: 0;
+      min-height: 246px;
+      box-sizing: border-box;
+    }
+    .asset-preview canvas {
+      display: block;
+      max-width: 100%;
+      width: 100%;
+      height: 200px;
+      object-fit: scale-down;
+    }
+    .asset-preview figcaption {
+      font-size: 0.72rem;
+      line-height: 1;
+      opacity: 0.65;
+      font-family: var(--font-ui);
+      text-align: center;
+      /* 标题长短不一，禁止换行（否则窗口高度会参差不齐）；
+         窗口只有第一行的 1/8 那么宽，放不下就省略号截断 */
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 第四行：难度 / 星数 / 皇冠 / 评价 / combo数 / 名牌样式 / 下载图片包 */
+    .nameplate-controls {
       align-items: center;
       gap: 8px;
-      margin-bottom: 8px;
+      flex-wrap: wrap;
     }
-    .mini-badge-controls input[type="number"] {
-      width: 160px;
+    .nameplate-controls input[type="number"] {
+      width: 92px;
       height: 36px;
       padding: 0 10px;
       border: 2px solid var(--border);
@@ -943,25 +994,6 @@
       background: var(--input-bg);
       color: var(--text);
       font-family: var(--font-ui);
-    }
-    .mini-badge-preview {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-      border: 2px dashed var(--preview-border);
-      border-radius: var(--radius);
-      background-color: #ffffff;
-      background-image:
-        linear-gradient(45deg, #d8d8d8 25%, transparent 25%, transparent 75%, #d8d8d8 75%),
-        linear-gradient(45deg, #d8d8d8 25%, transparent 25%, transparent 75%, #d8d8d8 75%);
-      background-size: 24px 24px;
-      background-position: 0 0, 12px 12px;
-    }
-    .mini-badge-preview canvas {
-      display: block;
-      max-width: 100%;
-      height: auto;
     }
 
     /* ============================================================
@@ -1212,15 +1244,14 @@
 
   <!-- 侧边栏 -->
   <div id="sidebar" class="sidebar">
-    <!-- 六个页面，序号 1~6：地址栏 #1..#6（或 ?page=N）可直接进入。
+    <!-- 五个页面，序号 1~5：地址栏 #1..#5（或 ?page=N）可直接进入。
          1 = ox 模式（谱面图生成），2 = tja 模式，两者共用 #appContainer，
          靠 tjaModeActive 切换显示哪一套 UI。 -->
     <button class="sidebar-menu-btn active" data-page="1">1 谱面图生成</button>
     <button class="sidebar-menu-btn" data-page="2">2 tja-tools</button>
     <button class="sidebar-menu-btn" data-page="3">3 练习谱生成</button>
     <button class="sidebar-menu-btn" data-page="4">4 歌曲名牌</button>
-    <button class="sidebar-menu-btn" data-page="5">5 Combo徽章</button>
-    <button class="sidebar-menu-btn" data-page="6">6 Note皮肤生成</button>
+    <button class="sidebar-menu-btn" data-page="5">5 Note皮肤生成</button>
     <a href="https://taiko.donders.work/" target="_blank" rel="noopener noreferrer" class="sidebar-menu-btn" style="text-decoration:none; display:block;">更多工具</a>
   </div>
   <!-- ============================================================
@@ -1406,24 +1437,65 @@
     </div>
   </div>
   <!-- ============================================================
-       [HTML-03] 页面二：歌曲名牌生成
+       [HTML-03] 页面四：歌曲名牌生成（含 Combo 徽章）
        ============================================================ -->
-  <!-- 歌曲名牌页面（默认隐藏） -->
+  <!-- 歌曲名牌 + Combo 徽章页面（默认隐藏）。四行：名牌预览 / 素材小窗 / 名牌文字 / 控件 -->
   <div class="app-container layout-ox" id="nameplateContainer" style="display:none;">
     <div class="app-header">
       <h1>歌曲名牌生成器</h1>
     </div>
 
+    <!-- 第一行：歌曲名牌预览 -->
     <div class="music-nameplate-preview" id="nameplatePreview">
       <canvas id="nameplateCanvas"></canvas>
     </div>
 
+    <!-- 第二行：素材预览窗口（随第四行控件实时更新） -->
+    <div class="asset-preview-row">
+      <figure class="asset-preview">
+        <canvas id="assetPanelCanvas"></canvas>
+        <figcaption>Difficulty_Panel</figcaption>
+      </figure>
+      <figure class="asset-preview">
+        <canvas id="assetSelectCanvas"></canvas>
+        <figcaption>Difficulty_Select</figcaption>
+      </figure>
+      <figure class="asset-preview">
+        <canvas id="assetCourseCanvas"></canvas>
+        <figcaption>CourseSymbol</figcaption>
+      </figure>
+      <figure class="asset-preview">
+        <canvas id="assetCourseIconCanvas"></canvas>
+        <figcaption>CourseSymbol_0-4</figcaption>
+      </figure>
+      <figure class="asset-preview">
+        <canvas id="assetCourseAtlasCanvas"></canvas>
+        <figcaption>CourseSymbol_图集</figcaption>
+      </figure>
+      <figure class="asset-preview">
+        <canvas id="assetCrownCanvas"></canvas>
+        <figcaption>Crown</figcaption>
+      </figure>
+      <figure class="asset-preview">
+        <canvas id="assetScoreCanvas"></canvas>
+        <figcaption>Score</figcaption>
+      </figure>
+      <figure class="asset-preview">
+        <canvas id="miniBadgeCanvas"></canvas>
+        <figcaption>Combo 徽章</figcaption>
+      </figure>
+    </div>
+
+    <!-- 第三行：名牌文字 -->
     <div class="input-section">
   <div style="display:flex; flex-direction:column; gap:8px;">
     <label>名牌文字</label>
-    <input type="text" id="nameplateText" placeholder="输入标题" style="padding:8px; border:2px solid var(--border); border-radius:6px;">
+    <input type="text" id="nameplateText" placeholder="エンジェル ドリーム" style="padding:8px; border:2px solid var(--border); border-radius:6px;">
   </div>
-    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+    </div>
+
+    <!-- 第四行：难度 / 星数 / 皇冠 / 评价 / combo数 / 名牌样式 / 下载图片包 -->
+    <div class="controls-row nameplate-controls">
     <div style="display:flex; align-items:center; gap:4px;">
       <label>难度：</label>
       <select id="nameplateDifficulty" style="padding:4px 8px; border:2px solid var(--border); border-radius:6px; font-family:var(--font-ui); background:var(--input-bg); height:36px;">
@@ -1435,29 +1507,35 @@
       </select>
     </div>
     <div style="display:flex; align-items:center; gap:4px;">
+      <label>星数：</label>
+      <input type="number" id="nameplateLevel" value="8" min="1" max="10" step="1">
+    </div>
+    <div style="display:flex; align-items:center; gap:4px;">
       <label>皇冠：</label>
       <select id="nameplateCrown" style="padding:4px 8px; border:2px solid var(--border); border-radius:6px; font-family:var(--font-ui); background:var(--input-bg); height:36px;">
-        <option value="0" selected>无</option>
+        <option value="0">无</option>
         <option value="1">银</option>
         <option value="2">金</option>
-        <option value="3">虹</option>
+        <option value="3" selected>虹</option>
       </select>
     </div>
     <div style="display:flex; align-items:center; gap:4px;">
       <label>评价：</label>
       <select id="nameplateScore" style="padding:4px 8px; border:2px solid var(--border); border-radius:6px; font-family:var(--font-ui); background:var(--input-bg); height:36px;">
-        <option value="0" selected>无</option>
+        <option value="0">无</option>
         <option value="1">白粋</option>
         <option value="2">铜粋</option>
         <option value="3">银粋</option>
         <option value="4">金雅</option>
         <option value="5">粉雅</option>
         <option value="6">紫雅</option>
-        <option value="7">極</option>
+        <option value="7" selected>極</option>
       </select>
     </div>
-  </div>
-  <div class="controls-row" style="margin-top:12px;">
+    <div style="display:flex; align-items:center; gap:4px;">
+      <label>Combo 数：</label>
+      <input type="number" id="miniBadgeCombo" value="765" min="0" max="99999999" step="1">
+    </div>
   <label>名牌样式：</label>
   <select id="nameplateStyle" style="padding:4px 8px; border:2px solid var(--border); border-radius:6px; font-family:var(--font-ui); background:var(--input-bg); height:36px;">
     <option value="0">热门</option>
@@ -1466,45 +1544,19 @@
     <option value="3">动漫</option>
     <option value="4">博歌乐</option>
     <option value="5">游戏</option>
-    <option value="6">南梦宫原创</option>
+    <option value="6" selected>南梦宫原创</option>
     <option value="7">古典</option>
     <option value="8">综合</option>
     <option value="9">最近</option>
     <option value="10">收藏</option>
     <option value="11">段位</option>
   </select>
-  <button class="btn btn-primary" id="btnDownloadNameplate">下载名牌</button>
-</div>
-</div>
-  </div>
-  <!-- ============================================================
-       [HTML-04] 页面五：Combo 徽章（透明背景）
-       ============================================================ -->
-  <div class="app-container layout-ox" id="comboBadgePage" style="display:none;">
-    <div class="app-header">
-      <h1>Combo 徽章生成</h1>
-    </div>
-
-    <div class="input-section">
-      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-        <label>Combo 数：</label>
-        <input type="number" id="miniBadgeCombo" value="1000" min="0" max="99999999" step="1"
-               style="padding:8px; border:2px solid var(--border); border-radius:6px; width:180px;">
-        <button class="btn btn-primary" id="btnDownloadMiniBadge">下载图片</button>
-      </div>
-      <p style="margin:8px 0 0; font-size:0.85rem; opacity:0.75;">
-        生成「mini 太鼓 + combo 数字 + コンボ」的透明背景 png，可直接叠到别的图上。
-      </p>
-    </div>
-
-    <!-- 棋盘格衬底，方便看出哪些区域是透明的 -->
-    <div class="mini-badge-preview" id="miniBadgePreview">
-      <canvas id="miniBadgeCanvas"></canvas>
+  <button class="btn btn-primary" id="btnDownloadPack">下载图片包</button>
     </div>
   </div>
 
   <!-- ============================================================
-       [HTML-05] 页面六：Note皮肤生成
+       [HTML-05] 页面五：Note皮肤生成
        ============================================================ -->
   <div class="app-container layout-ox" id="noteSkinPage" style="display:none;">
     <div class="app-header">
@@ -1525,7 +1577,7 @@
     </div>
   </div>
   <!-- ============================================================
-       [HTML-05] 页面四：练习谱生成
+       [HTML-04] 页面三：练习谱生成
        ============================================================ -->
   <!-- 练习谱生成页面 -->
 <div class="app-container layout-ox" id="exercisePage" style="display:none;">
@@ -1931,8 +1983,6 @@
       const btnTNDE = document.getElementById('btnTNDE');
       const btnCloseNoteSkinVersion = document.getElementById('btnCloseNoteSkinVersion');
       const noteSkinPage = document.getElementById('noteSkinPage');
-      /* 第 5 页：Combo 徽章（透明背景的 mini 太鼓 + 数字） */
-      const comboBadgePage = document.getElementById('comboBadgePage');
       const noteSkinGrid = document.getElementById('noteSkinGrid');
       const btnExportNoteSkin = document.getElementById('btnExportNoteSkin');
       const btnExportChipEffect = document.getElementById('btnExportChipEffect');
@@ -2208,6 +2258,31 @@
       const DIFF_LEVEL_CX_RATIO = 0.828; // 数字中心 X / 面板宽（0.828 ≈ 星星右侧）
       const DIFF_LEVEL_CY_RATIO = 0.490; // 数字中心 Y / 面板高
       const DIFF_LEVEL_ADVANCE = 0.59;   // 两位数时的字距系数
+
+      /* ---------------------------------------------------------------
+         Difficulty_Select：img/Difficulty/Difficulty_Select.png 是一张
+         1330×356 的图集 —— 最左边两个按钮（返回 / 扳手），后面紧跟 5 张
+         难度卡片（かんたん / ふつう / むずかしい / おに / おに裏）。
+         卡片上已经画好了难度图标、难度名、一颗 ★ 和一行暗色点阵；
+         等级数字要自己贴到 ★ 右边，点阵要按等级点亮前 N 个。
+         运行时优先用 alpha 自动识别卡片边界；识别不出来再按下面比例切。
+         --------------------------------------------------------------- */
+      const DIFF_SELECT_COUNT = 5;
+      const DIFF_SELECT_LEFT_RATIO = 0.200;   // 卡片区起点 / 图宽（跳过左侧两个按钮）
+      const DIFF_SELECT_RIGHT_RATIO = 0.997;  // 卡片区终点 / 图宽
+      const DIFF_SELECT_DOT_COUNT = 10;       // 点阵点数（卡片上画的坑位）
+      /* 数字与星星的位置/大小。这些值是用临时调参面板目视对齐出来的，
+         全部相对【单张卡片】的宽/高，所以换难度（卡片尺寸一致）依然对位。 */
+      const DIFF_SELECT_TUNE = {
+        starCX: 0.469,    // 数字基准 X：卡片上 ★ 的中心（数字从它右侧起画）
+        numCY: 0.743,     // 数字中心 Y / 卡片高
+        numH: 0.077,      // 数字高 / 卡片高
+        numGap: 0.06,     // 数字左边缘相对 starCX 的偏移 / 卡片宽
+        dotCY: 0.824,     // 点阵中心 Y / 卡片高
+        dotSize: 0.084,   // 点直径 / 卡片宽
+        dotX0: 0.156,     // 第一个点中心 X / 卡片宽
+        dotX1: 0.844      // 最后一个点中心 X / 卡片宽
+      };
 
       /* 总连击数：小鼓（180×200）+ 数字图集 + 「コンボ」字样
          数字字号固定（不随位数变化），鼓宽也固定成同一个尺寸。
@@ -6611,6 +6686,15 @@ function openImagePreview(canvas) {
       /* 对齐基准统一为小节线（firstBarCanvasX）；旧数据回退到 firstNoteCanvasX */
       const barAnchor = (l) => (l.firstBarCanvasX !== undefined ? l.firstBarCanvasX : l.firstNoteCanvasX);
 
+      /* 逐行合成时该用哪个基准。
+         小节线对齐是【TJA 生图】专用的：TJA 每行都以小节开头，用小节线当基准
+         才能让各行小节线在图上竖直成列。ox 模式没有小节概念（一行就是一串
+         音符），必须按【音符左边缘】对齐 —— 否则同一段 ox 输入里，带
+         `|` 的小节线行和不带的行会以不同基准计算偏移，首音符左右乱跳。 */
+      const rowAnchor = (l) => (!tjaModeActive && l.firstNoteCanvasX !== undefined)
+        ? l.firstNoteCanvasX
+        : barAnchor(l);
+
       function buildDoubleLayouts() {
         const hsScale = parseFloat(hsInput.value) || 1;
         let rowLayouts = [];
@@ -8131,7 +8215,7 @@ function openImagePreview(canvas) {
               drawLine(c, l, doInvert, doSmall, randomMap?.[i], !showBars, showBalloonTail, showGogo, showTrack);
               canvasCachePut(cacheKey, c);
             }
-            rowCanvases.push({ canvas: c, firstX: barAnchor(l), firstY: 97.5, moveLine: l.moveLine || 0 });
+            rowCanvases.push({ canvas: c, firstX: rowAnchor(l), firstY: 97.5, moveLine: l.moveLine || 0 });
           }
           const maxFirstX = Math.max(...rowCanvases.map(r => r.firstX));
           /* 标题栏高度：TJA 模式下留出标题 + 总连击数面板的空间 */
@@ -8194,11 +8278,11 @@ function openImagePreview(canvas) {
             }
           });
         } else {
-          const maxFirstX = Math.max(...rowLayouts.map(l => barAnchor(l)));
+          const maxFirstX = Math.max(...rowLayouts.map(l => rowAnchor(l)));
           rowLayouts.forEach((l, i) => {
             const orig = document.createElement('canvas');
             drawLine(orig, l, doInvert, doSmall, randomMap?.[i], !showBars, showBalloonTail, showGogo, showTrack);
-            const extra = maxFirstX - barAnchor(l);
+            const extra = maxFirstX - rowAnchor(l);
             const final = document.createElement('canvas');
             final.width = Math.ceil(extra + l.width);
             final.height = rowH;
@@ -10628,7 +10712,7 @@ function openImagePreview(canvas) {
           doSmall = smallifyActive;
         const rowCanvases = currentRowLayouts.map((l, i) => ({
           canvas: getRowCanvasFor(l, i, doInv, doSmall),
-          firstX: barAnchor(l),
+          firstX: rowAnchor(l),
           firstY: 97.5,
           moveLine: l.moveLine || 0
         }));
@@ -11141,7 +11225,7 @@ function openImagePreview(canvas) {
       sidebarToggle.addEventListener('click', () => {
         sidebar.classList.toggle('open');
       });
-      /* 「Note皮肤生成」侧边栏项现由页面路由直接进第 6 页，
+      /* 「Note皮肤生成」侧边栏项现由页面路由直接进第 5 页，
          不再单独弹版本窗（否则会和路由跳页同时发生）。
          版本窗仍由 btnTNDE 等入口打开。 */
 
@@ -11155,7 +11239,7 @@ function openImagePreview(canvas) {
           }
       });
 
-      /* 选择版本后进入独立页面（第 6 页） */
+      /* 选择版本后进入独立页面（第 5 页） */
       btnTNDE.addEventListener('click', () => {
           noteSkinVersionPicked = true;
           noteSkinVersionModal.style.display = 'none';
@@ -11292,11 +11376,11 @@ function openImagePreview(canvas) {
           updateExerciseFinalPreview();
       });
       // 页面切换
-      /* ==================== [JS-22] 页面路由（1~6） ====================
-         六个页面，地址栏 #1..#6（或 ?page=N）可直接进入：
+      /* ==================== [JS-22] 页面路由（1~5） ====================
+         五个页面，地址栏 #1..#5（或 ?page=N）可直接进入：
            1 谱面图生成（ox 模式）   2 tja-tools（tja 模式）
-           3 练习谱生成              4 歌曲名牌
-           5 Combo徽章               6 Note皮肤生成
+           3 练习谱生成              4 歌曲名牌（含 Combo 徽章）
+           5 Note皮肤生成
          1 和 2 共用 #appContainer，靠 tjaModeActive 决定显示哪一套 UI，
          所以「页面即模式」，不再需要单独的切换按钮。 */
       const PAGE_MAP = {
@@ -11304,8 +11388,7 @@ function openImagePreview(canvas) {
         '2': { el: taikoPage, title: 'tja-tools' },
         '3': { el: exercisePage, title: '练习谱生成' },
         '4': { el: nameplatePage, title: '歌曲名牌' },
-        '5': { el: comboBadgePage, title: 'Combo徽章' },
-        '6': { el: noteSkinPage, title: 'Note皮肤生成' }
+        '5': { el: noteSkinPage, title: 'Note皮肤生成' }
       };
       let currentPageId = '1';
       /* 第 4 页「等名牌图片就绪」的轮询句柄（模块级，避免重复挂定时器） */
@@ -11322,6 +11405,10 @@ function openImagePreview(canvas) {
       function applyPageLayout(id) {
         const conf = isPageId(id) ? PAGE_MAP[id] : PAGE_MAP['1'];
         if (id === '2') {
+          /* 切换前先记下原来是不是 tja。从 ox 切过来时，输入框里是 ox 字符串
+             （比如 `ooxoox`），必须清空 —— 否则一来会被当成 tja 解析出一堆错，
+             二来「输入框为空才载入示例谱面」的判断会因为非空而失效，页面反而空白。 */
+          const cameFromOx = !tjaModeActive;
           tjaModeActive = true;
           /* 轨道宽度按模式算（TJA 行首按大音符占位、ox 不占），
              布局缓存里的 minX/firstBarCanvasX 因此与模式绑定，
@@ -11334,6 +11421,12 @@ function openImagePreview(canvas) {
           if (hsOverrideActive) {
             hsOverrideActive = false;
             btnHsAdjust.classList.remove('active');
+          }
+          /* ox → tja：先把 ox 的输入内容清干净，再走下面「空则载入示例」的逻辑 */
+          if (cameFromOx) {
+            textarea.value = '';
+            lastTjaText = '';
+            tjaContentEdited = false;
           }
           updateTjaModeUI();
           updateCourseButtons();
@@ -11381,7 +11474,7 @@ function openImagePreview(canvas) {
           tjaContentEdited = false;
           updateTjaModeUI();
         }
-        [taikoPage, exercisePage, nameplatePage, comboBadgePage, noteSkinPage].forEach(p => {
+        [taikoPage, exercisePage, nameplatePage, noteSkinPage].forEach(p => {
           if (p) p.style.display = (p === conf.el) ? '' : 'none';
         });
         document.title = conf.title + ' - 太鼓之达人图像生成器';
@@ -11391,6 +11484,10 @@ function openImagePreview(canvas) {
            用模块级句柄，重复进入本页时先清掉上一个轮询：
            initialize() 尾部还会再调一次 applyPageLayout，不清会同时挂两个定时器。 */
         if (id === '4') {
+          /* 第二行素材小窗 + Combo 徽章：进页面先画一次
+             （素材可能早就绪，updateNameplatePreview 那条回调不一定轮得到） */
+          renderAssetPreviews();
+          updateMiniBadgePreview();
           if (nameplateImages.bars.length === 12 && nameplateLoaded.shadow &&
               nameplateLoaded.overlay) {
             loadIconsAndRedraw();
@@ -11406,16 +11503,11 @@ function openImagePreview(canvas) {
             }, 100);
           }
         }
-        /* 第 5 页（Combo 徽章）：进页面就画一次。
-           素材可能早就绪了，updateNameplatePreview 那条回调不一定轮得到。 */
-        if (id === '5') {
-          updateMiniBadgePreview();
-        }
-        /* 第 6 页（Note皮肤生成）：版本窗若还开着就收起，网格没建过就建一次。
+        /* 第 5 页（Note皮肤生成）：版本窗若还开着就收起，网格没建过就建一次。
            这里以前什么都不做，于是从侧边栏或地址进本页只有一片空白 ——
            唯独 buildNoteSkinGrid() 的调用藏在版本窗里的 btnTNDE 上，
            而那个按钮自己就在窗里，没人打得开它。 */
-        if (id === '6') {
+        if (id === '5') {
           noteSkinVersionModal.style.display = 'none';
           ensureNoteSkinGrid();
         }
@@ -11461,10 +11553,10 @@ function openImagePreview(canvas) {
         if (!btn.dataset.page) return;
         btn.addEventListener('click', () => {
           const id = btn.dataset.page || '1';
-          /* 第 6 页（Note皮肤生成）要先选模拟器版本。版本窗的唯一入口就在这里：
+          /* 第 5 页（Note皮肤生成）要先选模拟器版本。版本窗的唯一入口就在这里：
              btnTNDE 在窗内，靠它自己是永远打不开的，侧边栏必须负责弹窗。
              选过一次后不再拦，直接进页面（回来时不再打扰）。 */
-          if (id === '6' && !noteSkinVersionPicked) {
+          if (id === '5' && !noteSkinVersionPicked) {
             noteSkinVersionModal.style.display = 'flex';
             return;
           }
@@ -11481,6 +11573,9 @@ function openImagePreview(canvas) {
 
       /* ==================== [JS-21] 歌曲名牌生成 ==================== */
       // 样式配置：名称和描边色
+/* 名称栏留空时画在名牌上的默认曲名（与输入框 placeholder 保持一致） */
+const NAMEPLATE_DEFAULT_TEXT = 'エンジェル ドリーム';
+
 const nameplateStyles = [
   { name: '热门', color: '#620616' },
   { name: '流行', color: '#12484c' },
@@ -11595,7 +11690,9 @@ function drawNameplate(crownImg = null, scoreImg = null) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const styleIndex = parseInt(document.getElementById('nameplateStyle').value) || 0;
-  const text = document.getElementById('nameplateText').value || '';
+  /* 名称栏留空（或只有空白）时用默认曲名，免得画出半张空白名牌 */
+  const inputText = (document.getElementById('nameplateText').value || '').trim();
+  const text = inputText || NAMEPLATE_DEFAULT_TEXT;
 
   const width = 948;
   const height = 143;
@@ -11655,6 +11752,408 @@ function drawNameplate(crownImg = null, scoreImg = null) {
   ctx.restore();
 }
 
+/* ---------------------------------------------------------------
+   第二行：素材预览窗口。
+   这几个小窗只是「把当前选择对应的素材画出来给人看」，不参与名牌合成，
+   所以直接用素材原尺寸绘制（CSS 再限制显示高度）。
+   --------------------------------------------------------------- */
+const assetImageCache = new Map();
+
+/* 取一张缓存图。首次调用返回 null，加载完成后回调里会重画，所以调用方
+   只要能处理 null 就够了。加载失败也回调一次（之后走占位分支）。 */
+function getAssetImage(src) {
+  if (!src) return null;
+  const cached = assetImageCache.get(src);
+  if (cached) return (cached.complete && cached.naturalWidth > 0) ? cached : null;
+  const img = new Image();
+  let notified = false;
+  const done = () => {
+    if (notified) return;
+    notified = true;
+    renderAssetPreviews();
+  };
+  img.onload = done;
+  img.onerror = done;
+  img.src = src;
+  assetImageCache.set(src, img);
+  return null;
+}
+
+/* 把 canvas 调成图片尺寸并画上；没有图就写一行占位文字。 */
+function paintAssetCanvas(canvasId, img, emptyText) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const w = img ? img.naturalWidth : 150;
+  const h = img ? img.naturalHeight : 72;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  if (img) {
+    ctx.drawImage(img, 0, 0, w, h);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emptyText || '无', w / 2, h / 2);
+  }
+}
+
+/* Difficulty_Panel：面板原图 + 等级数字（复用主图的相对比例常量） */
+function paintAssetPanel(diff, level) {
+  const canvas = document.getElementById('assetPanelCanvas');
+  if (!canvas) return;
+  const panel = getAssetImage(`img/Difficulty/Difficulty_Panel_${diff}.png`);
+  if (!panel) {
+    paintAssetCanvas('assetPanelCanvas', null, '加载中…');
+    return;
+  }
+  const w = panel.naturalWidth;
+  const h = panel.naturalHeight;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(panel, 0, 0, w, h);
+
+  const numAtlas = getAssetImage('img/Difficulty/Difficulty_Level_Number.png');
+  const txt = String(level === null || level === undefined ? '' : level).trim();
+  /* 数字图集还没加载完、或星数留空/为 0 时，只显示面板本身（加载完会再画） */
+  if (!numAtlas || !txt || !(level > 0)) return;
+  /* 数字按面板高度的比例缩放：主图里 DIFF_LEVEL_H 是对着 DIFF_PANEL_H 的 */
+  const digitH = h * (DIFF_LEVEL_H / DIFF_PANEL_H);
+  const glyphW = numAtlas.naturalWidth / LEVEL_NUMBER_GLYPHS;
+  const digitW = digitH * (glyphW / numAtlas.naturalHeight);
+  const adv = digitW * DIFF_LEVEL_ADVANCE;
+  const totalW = digitW + adv * Math.max(0, txt.length - 1);
+  const cx = w * DIFF_LEVEL_CX_RATIO;
+  const cy = h * DIFF_LEVEL_CY_RATIO;
+  const startX = cx - totalW / 2;
+  const top = cy - digitH / 2;
+  const insetY = numAtlas.naturalHeight * 0.06;
+  const srcH = numAtlas.naturalHeight - insetY * 2;
+  for (let i = 0; i < txt.length; i++) {
+    const d = txt.charCodeAt(i) - 48;
+    if (d < 0 || d > 9) continue;
+    ctx.drawImage(numAtlas, d * glyphW, insetY, glyphW, srcH,
+      startX + i * adv, top, digitW, digitH);
+  }
+}
+
+/* ---------------------------------------------------------------
+   CourseSymbol 的另外两种形态：
+     · img/Difficulty/0..4.png —— 单张难度图标，但它是【1 列 2 行】的
+       精灵图（600×1200，每格 600×600）：上格是彩色图案，下格是白影。
+       绘制时两格叠在同一位置、上格后画（图层更高），图案就压在白影上，
+       露出白影的边缘。整张直接画会变成上下两块、图案还小一半。
+     · img/Difficulty/CourseSymbol.png —— 54×200 的竖排图集，5 行
+       （梅 / 竹 / 松 / 鬼 / 里），按难度切第 N 行。
+   --------------------------------------------------------------- */
+
+/* 0..4.png：1 列 2 行精灵图 —— 下格白影打底，上格图案盖上去 */
+function paintAssetCourseIcon(diff) {
+  const canvas = document.getElementById('assetCourseIconCanvas');
+  if (!canvas) return;
+  const img = getAssetImage(`img/Difficulty/${diff - 1}.png`);
+  if (!img) {
+    paintAssetCanvas('assetCourseIconCanvas', null, '加载中…');
+    return;
+  }
+  const cellW = img.naturalWidth;
+  const cellH = img.naturalHeight / 2;   // 上下两格等分
+  const cw = cellW;
+  const ch = Math.round(cellH);
+  if (canvas.width !== cw) canvas.width = cw;
+  if (canvas.height !== ch) canvas.height = ch;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, cw, ch);
+  /* 下半格（白影）先画，位于底层 */
+  ctx.drawImage(img, 0, cellH, cellW, cellH, 0, 0, cw, ch);
+  /* 上半格（彩色图案）后画，图层更高，压住白影 */
+  ctx.drawImage(img, 0, 0, cellW, cellH, 0, 0, cw, ch);
+}
+
+/* CourseSymbol.png：竖排图集，切第 diff 行 */
+function paintAssetCourseAtlas(diff) {
+  const canvas = document.getElementById('assetCourseAtlasCanvas');
+  if (!canvas) return;
+  const img = getAssetImage('img/Difficulty/CourseSymbol.png');
+  if (!img) {
+    paintAssetCanvas('assetCourseAtlasCanvas', null, '加载中…');
+    return;
+  }
+  const w = img.naturalWidth;
+  const rowH = img.naturalHeight / COMBO_COURSE_ROWS;
+  const sy = rowH * (diff - 1);
+  const sh = Math.round(rowH);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== sh) canvas.height = sh;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, w, sh);
+  ctx.drawImage(img, 0, sy, w, rowH, 0, 0, w, sh);
+}
+
+/* Difficulty_Select：从图集里切出对应难度的卡片，再贴等级数字 + 点亮点阵。 */
+let diffSelectRects = null;      // 缓存自动识别的卡片 [x, w] 列表
+let diffSelectTried = false;     // 只尝试识别一次（失败就一路用比例切分）
+
+/* 用 alpha 通道找出图集里「高度接近满高」的竖条块 = 5 张难度卡片。
+   背景不透明或画布被污染时返回 null，调用方退回比例切分。 */
+function detectDifficultySelectRects(img) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h) return null;
+  let data;
+  try {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    data = g.getImageData(0, 0, w, h).data;
+  } catch (e) {
+    return null;   // 跨源/污染，读不了像素
+  }
+  const A = (x, y) => data[(y * w + x) * 4 + 3];
+  /* 先把「这一列有没有不透明像素」「这一行有没有」都算出来 */
+  const colHas = new Uint8Array(w);
+  const rowHas = new Uint8Array(h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (A(x, y) > 8) { colHas[x] = 1; rowHas[y] = 1; }
+    }
+  }
+  /* 列出连续的有内容列区间 */
+  const runs = [];
+  let s = -1;
+  for (let x = 0; x < w; x++) {
+    if (colHas[x] && s < 0) s = x;
+    else if (!colHas[x] && s >= 0) { runs.push([s, x - s]); s = -1; }
+  }
+  if (s >= 0) runs.push([s, w - s]);
+  /* 卡片是几乎顶到上下的高块；左侧两个按钮矮得多，据此过滤 */
+  const tall = [];
+  for (const [rx, rw] of runs) {
+    let top = -1;
+    let bot = -1;
+    for (let y = 0; y < h; y++) {
+      if (!rowHas[y]) continue;
+      let any = false;
+      for (let x = rx; x < rx + rw; x++) {
+        if (A(x, y) > 8) { any = true; break; }
+      }
+      if (any) { if (top < 0) top = y; bot = y; }
+    }
+    if (top >= 0 && (bot - top) > h * 0.6) tall.push([rx, rw]);
+  }
+  /* 万一左侧按钮也够高（没被过滤掉），按宽度取最宽的 5 块，再按 x 排回去 */
+  if (tall.length > DIFF_SELECT_COUNT) {
+    tall.sort((a, b) => b[1] - a[1]);
+    tall.length = DIFF_SELECT_COUNT;
+    tall.sort((a, b) => a[0] - b[0]);
+  }
+  return tall.length === DIFF_SELECT_COUNT ? tall : null;
+}
+
+function paintAssetSelect(diff, level) {
+  const canvas = document.getElementById('assetSelectCanvas');
+  if (!canvas) return;
+  const atlas = getAssetImage('img/Difficulty/Difficulty_Select.png');
+  if (!atlas) {
+    paintAssetCanvas('assetSelectCanvas', null, '加载中…');
+    return;
+  }
+  const aw = atlas.naturalWidth;
+  const ah = atlas.naturalHeight;
+
+  /* 首次拿到图时做一次卡片边界识别 */
+  if (!diffSelectTried) {
+    diffSelectTried = true;
+    diffSelectRects = detectDifficultySelectRects(atlas);
+  }
+
+  let sx;
+  let sw;
+  if (diffSelectRects) {
+    [sx, sw] = diffSelectRects[diff - 1];
+  } else {
+    /* 回退：按比例把卡片区 5 等分（卡片之间是透明间隙，带上几像素也无碍） */
+    const x0 = aw * DIFF_SELECT_LEFT_RATIO;
+    const x1 = aw * DIFF_SELECT_RIGHT_RATIO;
+    sw = Math.round((x1 - x0) / DIFF_SELECT_COUNT);
+    sx = Math.round(x0 + sw * (diff - 1));
+  }
+  const sh = ah;
+
+  if (canvas.width !== sw) canvas.width = sw;
+  if (canvas.height !== sh) canvas.height = sh;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, sw, sh);
+  ctx.drawImage(atlas, sx, 0, sw, sh, 0, 0, sw, sh);
+
+  /* 等级数字：贴在 ★ 右侧，与卡片上的 ★ 同一水平线。
+     用 Difficulty_Level_Number2（230×28，每格 23×28）——比 Number 那套更小、
+     字距更紧，正好是卡片上这个小字号用的。 */
+  const numAtlas = getAssetImage('img/Difficulty/Difficulty_Level_Number2.png');
+  const T = DIFF_SELECT_TUNE;
+  const txt = String(level > 0 ? level : '').trim();
+  if (numAtlas && txt) {
+    const digitH = sh * T.numH;
+    const glyphW = numAtlas.naturalWidth / LEVEL_NUMBER_GLYPHS;
+    const digitW = digitH * (glyphW / numAtlas.naturalHeight);
+    const adv = digitW * DIFF_LEVEL_ADVANCE;
+    const startX = sw * T.starCX + sw * T.numGap;
+    const top = sh * T.numCY - digitH / 2;
+    const insetY = numAtlas.naturalHeight * 0.06;
+    const srcH = numAtlas.naturalHeight - insetY * 2;
+    for (let i = 0; i < txt.length; i++) {
+      const d = txt.charCodeAt(i) - 48;
+      if (d < 0 || d > 9) continue;
+      ctx.drawImage(numAtlas, d * glyphW, insetY, glyphW, srcH,
+        startX + i * adv, top, digitW, digitH);
+    }
+  }
+
+  /* 底部点阵：从左往右点亮前 level 个（点数上限 = 卡片上的坑位） */
+  const starImg = getAssetImage('img/Difficulty/Difficulty_Level_Star.png');
+  if (starImg && level > 0) {
+    const n = Math.min(level, DIFF_SELECT_DOT_COUNT);
+    const dotD = sw * T.dotSize;
+    const dx0 = sw * T.dotX0;
+    const dx1 = sw * T.dotX1;
+    const cy = sh * T.dotCY;
+    const span = DIFF_SELECT_DOT_COUNT > 1
+      ? (dx1 - dx0) / (DIFF_SELECT_DOT_COUNT - 1) : 0;
+    for (let i = 0; i < n; i++) {
+      const cx = dx0 + span * i;
+      ctx.drawImage(starImg, cx - dotD / 2, cy - dotD / 2, dotD, dotD);
+    }
+  }
+}
+
+/* 按当前控件值刷新第二行的素材小窗（Combo 徽章由 renderMiniBadge 负责） */
+function renderAssetPreviews() {
+  const diff = parseInt(document.getElementById('nameplateDifficulty')?.value) || 4;
+  const crown = parseInt(document.getElementById('nameplateCrown')?.value) || 0;
+  const score = parseInt(document.getElementById('nameplateScore')?.value) || 0;
+  const level = parseInt(document.getElementById('nameplateLevel')?.value) || 0;
+
+  paintAssetPanel(diff, level);
+  paintAssetSelect(diff, level);
+
+  paintAssetCanvas('assetCourseCanvas',
+    getAssetImage(`img/Difficulty/CourseSymbol_${diff}.png`), '加载中…');
+  paintAssetCourseIcon(diff);
+  paintAssetCourseAtlas(diff);
+
+  const crownSrc = crown > 0 ? `img/Crown/${diff}${crown - 1}.png` : null;
+  paintAssetCanvas('assetCrownCanvas',
+    crownSrc ? getAssetImage(crownSrc) : null, crownSrc ? '加载中…' : '无');
+
+  const scoreSrc = score > 0 ? `img/Score/${diff}${score - 1}.png` : null;
+  paintAssetCanvas('assetScoreCanvas',
+    scoreSrc ? getAssetImage(scoreSrc) : null, scoreSrc ? '加载中…' : '无');
+}
+
+/* ---------------------------------------------------------------
+   下载图片包：把手上的 6 张图打成一个 .zip。
+   只用 STORE（不压缩）——PNG 本身已压缩，再压没意义，而且省掉引入压
+   缩库。ZIP 结构 = 每项的本地文件头 + 数据，最后中央目录 + EOCD。
+   --------------------------------------------------------------- */
+let zipCrcTable = null;
+function getZipCrcTable() {
+  if (zipCrcTable) return zipCrcTable;
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  zipCrcTable = t;
+  return t;
+}
+function zipCrc32(bytes) {
+  const t = getZipCrcTable();
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = t[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+/* canvas → PNG 字节（走 dataURL，避免 toBlob 的异步链） */
+function canvasToPngBytes(canvas) {
+  const dataUrl = canvas.toDataURL('image/png');
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+/* entries: [{ name, bytes }] → Blob(application/zip) */
+function buildZipBlob(entries) {
+  const enc = new TextEncoder();
+  const localChunks = [];
+  const centralChunks = [];
+  let offset = 0;
+  for (const e of entries) {
+    const nameBytes = enc.encode(e.name);
+    const crc = zipCrc32(e.bytes);
+    const size = e.bytes.length;
+
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);   // local file header
+    lv.setUint16(4, 20, true);           // version needed
+    lv.setUint16(6, 0x0800, true);       // UTF-8 filename
+    lv.setUint16(8, 0, true);            // 0 = stored
+    lv.setUint16(10, 0, true);           // mod time
+    lv.setUint16(12, 0x21, true);        // mod date (1980-01-01)
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);        // compressed size
+    lv.setUint32(22, size, true);        // uncompressed size
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);           // extra length
+    local.set(nameBytes, 30);
+    localChunks.push(local, e.bytes);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);   // central directory header
+    cv.setUint16(4, 20, true);           // version made by
+    cv.setUint16(6, 20, true);           // version needed
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0x21, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);           // extra
+    cv.setUint16(32, 0, true);           // comment
+    cv.setUint16(34, 0, true);           // disk number
+    cv.setUint16(36, 0, true);           // internal attrs
+    cv.setUint32(38, 0, true);           // external attrs
+    cv.setUint32(42, offset, true);      // offset of local header
+    cd.set(nameBytes, 46);
+    centralChunks.push(cd);
+
+    offset += local.length + size;
+  }
+  const centralSize = centralChunks.reduce((s, c) => s + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);     // end of central directory
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);             // comment length
+
+  return new Blob([...localChunks, ...centralChunks, eocd], { type: 'application/zip' });
+}
+
 function updateNameplatePreview() {
   // 如果图片还没加载完，等加载完会自动调用 drawNameplate
   if (nameplateLoaded.shadow && nameplateLoaded.overlay && nameplateImages.bars.length === 12 && nameplateImages.bars.every(img => img && img.complete)) {
@@ -11662,24 +12161,56 @@ function updateNameplatePreview() {
   }
   /* Combo 徽章复用 comboImages，顺带在这里补一次（素材刚就绪时它还是空白） */
   updateMiniBadgePreview();
+  /* 第二行的素材小窗同样跟着控件走 */
+  renderAssetPreviews();
 }
 
 document.getElementById('nameplateStyle').addEventListener('change', updateNameplatePreview);
 document.getElementById('nameplateText').addEventListener('input', updateNameplatePreview);
 document.getElementById('nameplateDifficulty').addEventListener('change', updateNameplatePreview);
+document.getElementById('nameplateLevel').addEventListener('input', updateNameplatePreview);
 document.getElementById('nameplateCrown').addEventListener('change', updateNameplatePreview);
 document.getElementById('nameplateScore').addEventListener('change', updateNameplatePreview);
 
-document.getElementById('btnDownloadNameplate').addEventListener('click', () => {
-  const canvas = document.getElementById('nameplateCanvas');
-  if (!canvas.width) {
-    loadIconsAndRedraw(); // 强制绘制
+/* 下载图片包：名牌 + 第二行 5 个素材，共 6 张 png 打成一个 .zip */
+document.getElementById('btnDownloadPack').addEventListener('click', async () => {
+  try {
+    const nameplateCanvas = document.getElementById('nameplateCanvas');
+    if (!nameplateCanvas.width) {
+      await loadIconsAndRedraw();   // 进页面后还没画过，先强制画一次
+    }
+    renderAssetPreviews();
+    renderMiniBadge();
+
+    const items = [
+      ['music_nameplate.png', 'nameplateCanvas'],
+      ['Difficulty_Panel.png', 'assetPanelCanvas'],
+      ['Difficulty_Select.png', 'assetSelectCanvas'],
+      ['CourseSymbol.png', 'assetCourseCanvas'],
+      ['CourseSymbol_icon.png', 'assetCourseIconCanvas'],
+      ['CourseSymbol_atlas.png', 'assetCourseAtlasCanvas'],
+      ['Crown.png', 'assetCrownCanvas'],
+      ['Score.png', 'assetScoreCanvas'],
+      ['combo_badge.png', 'miniBadgeCanvas']
+    ];
+    const entries = [];
+    for (const [name, id] of items) {
+      const c = document.getElementById(id);
+      /* 未选皇冠/评价时小窗里是「无」的占位文字，也一并导出 —— 它就是当前状态 */
+      if (!c || !c.width || !c.height) continue;
+      entries.push({ name, bytes: canvasToPngBytes(c) });
+    }
+    if (!entries.length) {
+      alert('还没有可下载的图片');
+      return;
+    }
+    downloadBlob(buildZipBlob(entries), 'taiko_assets.zip');
+  } catch (err) {
+    /* 典型原因是画布被污染（toDataURL 抛 SecurityError），给个明确提示，
+       否则点了按钮毫无反应，很难看出是哪里出错。 */
+    console.error('导出图片包失败:', err);
+    alert('导出失败：' + (err && err.message ? err.message : err));
   }
-  const url = canvas.toDataURL('image/png');
-  const link = document.createElement('a');
-  link.download = 'music_nameplate.png';
-  link.href = url;
-  link.click();
 });
 
 /* ---------------------------------------------------------------
@@ -11745,25 +12276,6 @@ function updateMiniBadgePreview() {
 const miniBadgeComboInput = document.getElementById('miniBadgeCombo');
 if (miniBadgeComboInput) {
   miniBadgeComboInput.addEventListener('input', updateMiniBadgePreview);
-}
-
-const btnDownloadMiniBadge = document.getElementById('btnDownloadMiniBadge');
-if (btnDownloadMiniBadge) {
-  btnDownloadMiniBadge.addEventListener('click', () => {
-    renderMiniBadge();
-    const canvas = document.getElementById('miniBadgeCanvas');
-    const name = `combo_${miniBadgeComboText()}.png`;
-    if (typeof canvas.toBlob === 'function') {
-      canvas.toBlob(blob => {
-        if (blob) downloadBlob(blob, name);
-      }, 'image/png');
-    } else {
-      const link = document.createElement('a');
-      link.download = name;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    }
-  });
 }
 
       /* ==================== [JS-23] 按地址进入初始页面 ====================
