@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>random.txt 编辑 / 预览器</title>
+  <!--
+    random.txt 编辑器
+    ------------------------------------------------------------------
+    每条记录 = 一张卡片（窗口）：难度 + 曲目 id + 谱面文本，右侧实时预览。
+    预览直接复用 js/ox-preview.js（从 index.html 的 ox 生图管线抽取），
+    因此同一段谱面画出来的样子与「文本生图」页面一致。
+
+    · 导入：选择 .txt / 拖放文件 / 粘贴整段 random.txt
+    · 导出：按 random.txt 的「鬼id2215 + 单引号谱面」格式下载 / 复制
+    · 自动保存：改动会写进 localStorage，刷新不丢
+  -->
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #141417;
+      --panel: #1d1d22;
+      --panel-2: #232329;
+      --line: #34343c;
+      --text: #e8e3da;
+      --dim: #9b948a;
+      --accent: #e0a33c;
+      --accent-2: #ffcf7a;
+      --danger: #e0604a;
+      --ok: #7bbf74;
+      --font-mono: 'Cascadia Mono', 'Consolas', 'Sarasa Mono SC', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ---------------- 顶部工具栏 ---------------- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(20, 20, 23, 0.96);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(6px);
+    }
+
+    .topbar-inner {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 10px 16px 8px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-row h1 {
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-row .sub {
+      font-size: 0.78rem;
+      color: var(--dim);
+    }
+
+    .brand-row .spacer { flex: 1; }
+
+    .stats {
+      font-size: 0.78rem;
+      color: var(--dim);
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stats b { color: var(--accent-2); font-weight: 600; }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color .15s, background .15s, color .15s;
+    }
+
+    .btn:hover { border-color: var(--accent); color: var(--accent-2); }
+
+    .btn.primary {
+      background: #3a2c14;
+      border-color: #6d5122;
+      color: var(--accent-2);
+    }
+
+    .btn.primary:hover { background: #4a3819; }
+
+    .btn.ghost { background: transparent; }
+
+    .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+    .file-label { position: relative; overflow: hidden; }
+
+    .file-label input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .search {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--dim);
+    }
+
+    .search input {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 9px;
+      width: 200px;
+      font-size: 0.82rem;
+    }
+
+    .search input:focus { outline: none; border-color: var(--accent); }
+
+    /* 渲染设置（第二行，可折叠） */
+    .options-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      font-size: 0.8rem;
+      color: var(--dim);
+    }
+
+    .options-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .options-row input[type="checkbox"] { accent-color: var(--accent); }
+
+    .options-row input[type="number"] {
+      width: 68px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-size: 0.8rem;
+    }
+
+    .options-row input[type="number"]:focus { outline: none; border-color: var(--accent); }
+
+    .options-row .divider { width: 1px; height: 16px; background: var(--line); }
+
+    /* ---------------- 主体 ---------------- */
+    .main {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 14px 16px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .empty {
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      padding: 46px 20px;
+      text-align: center;
+      color: var(--dim);
+      line-height: 1.9;
+    }
+
+    .empty b { color: var(--accent-2); }
+
+    .empty .big { font-size: 1.05rem; color: var(--text); margin-bottom: 6px; }
+
+    /* ---------------- 卡片 ---------------- */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color .15s;
+    }
+
+    .card:hover { border-color: #45454f; }
+
+    .card.collapsed .card-body { display: none; }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .idx {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      color: var(--dim);
+      min-width: 24px;
+      text-align: right;
+    }
+
+    .card-head .field {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      color: var(--dim);
+    }
+
+    .card-head select,
+    .card-head input.id {
+      background: #17171b;
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 0.8rem;
+    }
+
+    .card-head select:focus,
+    .card-head input.id:focus { outline: none; border-color: var(--accent); }
+
+    .card-head input.id {
+      width: 92px;
+      font-family: var(--font-mono);
+      text-align: right;
+    }
+
+    .card-head input.id.invalid { border-color: var(--danger); color: #ffb4a8; }
+
+    .card-stat {
+      font-size: 0.75rem;
+      color: var(--dim);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .card-stat .tag {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 0.7rem;
+      color: #c9c1b4;
+      white-space: nowrap;
+    }
+
+    .card-stat .tag.hs { border-color: #6d5122; color: var(--accent-2); }
+
+    .card-stat .err { color: var(--danger); }
+
+    .card-actions {
+      margin-left: auto;
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--dim);
+      border-radius: 5px;
+      width: 27px;
+      height: 27px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.85rem;
+      line-height: 1;
+    }
+
+    .icon-btn:hover { border-color: var(--line); color: var(--accent-2); background: #262630; }
+
+    .icon-btn.danger:hover { color: var(--danger); }
+
+    .card-body {
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.05fr);
+      gap: 0;
+    }
+
+    @media (max-width: 980px) {
+      .card-body { grid-template-columns: 1fr; }
+      .search input { width: 130px; }
+    }
+
+    .editor {
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .editor textarea {
+      width: 100%;
+      min-height: 88px;
+      max-height: 520px;
+      height: auto;
+      resize: vertical;
+      background: #17171b;
+      color: #f0eadf;
+      border: 0;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+      outline: none;
+    }
+
+    textarea.wrap-on { white-space: pre-wrap; word-break: break-all; }
+
+    .editor textarea::selection { background: #5c4620; }
+
+    .preview {
+      background: #101013;
+      min-width: 0;
+      min-height: 88px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 10px;
+      overflow: auto;
+    }
+
+    .preview-stage {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .preview-stage canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .5);
+      cursor: zoom-in;
+    }
+
+    .preview-placeholder {
+      font-size: 0.78rem;
+      color: #6f6960;
+      padding: 26px 10px;
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .preview-placeholder.err { color: var(--danger); }
+
+    .preview-placeholder .mini {
+      font-size: .72rem;
+      color: #5b554d;
+    }
+
+    .preview-meta {
+      font-size: 0.7rem;
+      color: #6f6960;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* ---------------- 弹窗 ---------------- */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, .72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+      width: min(1100px, 100%);
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-box.small { width: min(760px, 100%); }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--line);
+      font-size: 0.85rem;
+    }
+
+    .modal-head .title { font-weight: 600; }
+
+    .modal-head .grow { flex: 1; }
+
+    .modal-body {
+      padding: 12px 14px;
+      overflow: auto;
+    }
+
+    .modal-body img,
+    .modal-body canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    /* 大图按原始像素显示（长谱面横向滚动查看），不压缩 */
+    .modal-body canvas.zoom-figure {
+      max-width: none;
+      margin: 0;
+      background: #151515;
+    }
+
+    .modal-body textarea {
+      width: 100%;
+      min-height: 260px;
+      background: #17171b;
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+
+    .modal-foot {
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .modal-foot .hint { margin-right: auto; font-size: .74rem; color: var(--dim); }
+
+    /* ---------------- 浮动提示 ---------------- */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%) translateY(12px);
+      background: #2b2b33;
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+      z-index: 120;
+      max-width: min(90vw, 560px);
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.ok { border-color: #3f6a3a; }
+    .toast.err { border-color: #7a3a30; color: #ffb4a8; }
+
+    /* 语法帮助 */
+    .legend {
+      border-top: 1px solid var(--line);
+      padding: 10px 16px 20px;
+      max-width: 1500px;
+      margin: 0 auto;
+      font-size: 0.75rem;
+      color: var(--dim);
+      line-height: 2;
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .legend code {
+      background: #26262d;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 0 4px;
+      color: var(--accent-2);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+
+    .legend .k { color: var(--accent); }
+  </style>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <h1>random.txt 编辑 / 预览器</h1>
+        <span class="sub">按「难度 + id + 单引号谱面」的格式逐条编辑，右侧实时预览</span>
+        <span class="spacer"></span>
+        <div class="stats" id="stats"></div>
+      </div>
+
+      <div class="btn-row">
+        <label class="btn file-label primary">
+          📂 打开 txt
+          <input type="file" id="fileInput" accept=".txt,text/plain" />
+        </label>
+        <button class="btn" id="btnLoadRandom" title="直接读取页面同目录下的 random.txt（用 http 打开时可用）">📥 读取 random.txt</button>
+        <button class="btn" id="btnPasteImport">📋 粘贴导入</button>
+        <button class="btn" id="btnExport">💾 导出 random.txt</button>
+        <button class="btn ghost" id="btnCopyAll">📄 复制全文</button>
+        <span style="width:1px;height:20px;background:var(--line);"></span>
+        <button class="btn ghost" id="btnAdd">➕ 新增一条</button>
+        <button class="btn ghost" id="btnRenderAll">🔄 全部重画</button>
+        <button class="btn ghost danger" id="btnClear">🗑 清空</button>
+        <div class="search">
+          <span>筛选</span>
+          <input type="search" id="searchInput" placeholder="id / 难度 / 谱面内容" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="options-row">
+        <span class="k" style="color:var(--dim)">预览设置</span>
+        <label title="把 o/x 与 O/X 互换（只影响预览，不改文本）">
+          <input type="checkbox" id="optInvert" /> 颠倒
+        </label>
+        <label title="把大音符 O/X 画成小音符（只影响预览）">
+          <input type="checkbox" id="optSmallify" /> 大→小
+        </label>
+        <label><input type="checkbox" id="optTrack" checked /> 显示轨道</label>
+        <label><input type="checkbox" id="optBars" checked /> 显示小节线</label>
+        <span class="divider"></span>
+        <label>HS
+          <input type="number" id="optHs" value="0" min="-4" max="4" step="0.1"
+            title="0 = 自动（读取谱面开头的 #hsX#）；其它值会覆盖它" />
+        </label>
+        <label>行距
+          <input type="number" id="optSpacing" value="0.73" min="0.1" max="2" step="0.01" />
+        </label>
+        <span class="divider"></span>
+        <label title="文本框是否自动折行（关闭时横向滚动，便于看清长谱每一拍）">
+          <input type="checkbox" id="optWrap" /> 自动折行
+        </label>
+        <span class="divider"></span>
+        <label title="点击预览图时打开大图">
+          <input type="checkbox" id="optZoom" checked /> 点击看大图
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="main" id="cardList"></div>
+
+  <div class="legend">
+    <span><span class="k">基本</span> <code>o</code>/<code>O</code> 咚　<code>x</code>/<code>X</code> 咔　空格 = 休止</span>
+    <span><code>c</code> 气球　<code>l</code>/<code>L</code> 长条　<code>（ ）</code> ×1.5　<code>[ ]</code> ×2</span>
+    <span><code>{ }12</code> 12 分音　<code>|</code> 小节线　<code>*</code> 高亮　<code>~</code> 半透明</span>
+    <span><span class="k">效果</span> <code>#hs1.5#</code> 变速　<code>随机</code>　<code>颠倒</code></span>
+    <span><span class="k">特殊</span> <code>b</code> 炸弹　<code>p</code> 红薯　<code>Q</code> 鼓外音符　<code>hO</code> 巨大咚　<code>t</code> 计时条</span>
+  </div>
+
+  <!-- 大图预览 -->
+  <div class="modal" id="zoomModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="title" id="zoomTitle">预览</span>
+        <span class="grow"></span>
+        <button class="btn ghost" id="btnZoomDownload">下载这张图</button>
+        <button class="btn ghost" id="btnZoomClose">关闭</button>
+      </div>
+      <div class="modal-body" id="zoomBody"></div>
+    </div>
+  </div>
+
+  <!-- 粘贴导入 -->
+  <div class="modal" id="pasteModal">
+    <div class="modal-box small">
+      <div class="modal-head">
+        <span class="title">粘贴导入</span>
+        <span class="grow"></span>
+        <span style="font-size:.74rem;color:var(--dim)">支持整段 random.txt 原文</span>
+      </div>
+      <div class="modal-body">
+        <textarea id="pasteArea" placeholder="鬼id2215
+'|xxooooxxooooxxoo|x'
+里id2246
+'|[ooo(o]ooo)oo[ooo(o]ooo)oooooo|x'
+
+把内容粘到这里，再点「解析并替换」"></textarea>
+      </div>
+      <div class="modal-foot">
+        <span class="hint">解析后会替换当前列表（当前内容会先备份到浏览器本地）</span>
+        <button class="btn ghost" id="btnPasteCancel">取消</button>
+        <button class="btn primary" id="btnPasteOk">解析并替换</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/ox-preview.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'taiko.randomEditor.v1';
+      var SAVE_DEBOUNCE = 500;
+
+      var cardList = document.getElementById('cardList');
+      var statsEl = document.getElementById('stats');
+      var toastEl = document.getElementById('toast');
+
+      /* ---------------- 状态 ---------------- */
+      var records = [];        // { difficulty, id, note, uid }
+      var uidSeq = 1;
+      var cards = [];          // { uid, record, el, textarea, idInput, diffSelect, statEl, stage }
+      var filterText = '';
+      var renderQueue = [];
+      var pumping = false;
+      var saveTimer = null;
+
+      var options = {
+        invert: false,
+        smallify: false,
+        showTrack: true,
+        showBars: true,
+        hs: 0,
+        rowSpacing: 0.73,
+        wrap: false,
+        zoom: true
+      };
+
+      /* ---------------- 小工具 ---------------- */
+      function toast(msg, kind) {
+        toastEl.textContent = msg;
+        toastEl.className = 'toast show' + (kind ? ' ' + kind : '');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function () { toastEl.className = 'toast'; }, 2200);
+      }
+
+      /* 把未捕获的脚本错误也显示出来，避免页面「一声不响地坏掉」 */
+      window.addEventListener('error', function (e) {
+        toast('脚本错误：' + (e.message || e), 'err');
+      });
+
+      function nextUid() { return uidSeq++; }
+
+      function makeRecord(difficulty, id, note) {
+        return {
+          uid: nextUid(),
+          difficulty: difficulty || '鬼',
+          id: id == null ? '' : String(id),
+          note: note == null ? '' : String(note)
+        };
+      }
+
+      function normalizeId(value) {
+        var s = String(value == null ? '' : value).trim();
+        if (!/^\d+$/.test(s)) return null;
+        return parseInt(s, 10);
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (m) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+      }
+
+      /* ---------------- 选项读写 ---------------- */
+      function readOptions() {
+        options.invert = document.getElementById('optInvert').checked;
+        options.smallify = document.getElementById('optSmallify').checked;
+        options.showTrack = document.getElementById('optTrack').checked;
+        options.showBars = document.getElementById('optBars').checked;
+        var hs = parseFloat(document.getElementById('optHs').value);
+        options.hs = isFinite(hs) && hs !== 0 ? hs : 0;
+        var sp = parseFloat(document.getElementById('optSpacing').value);
+        options.rowSpacing = isFinite(sp) && sp > 0 ? sp : 0.73;
+        options.wrap = document.getElementById('optWrap').checked;
+        options.zoom = document.getElementById('optZoom').checked;
+      }
+
+      function applyWrap() {
+        cards.forEach(function (card) {
+          card.textarea.classList.toggle('wrap-on', options.wrap);
+          card.textarea.setAttribute('wrap', options.wrap ? 'soft' : 'off');
+          autosizeTextarea(card);
+        });
+      }
+
+      /* 输入框高度跟着内容走：单行谱更紧凑，多行谱自动长高（上限 520px） */
+      function autosizeTextarea(card) {
+        var ta = card.textarea;
+        if (!ta || !ta.isConnected) return;
+        ta.style.height = 'auto';
+        var h = ta.scrollHeight + 2;
+        ta.style.height = Math.max(88, Math.min(h, 520)) + 'px';
+      }
+
+      /* ---------------- 渲染调度 ---------------- */
+      function renderOptions(maxWidth) {
+        return {
+          maxWidth: maxWidth,
+          invert: options.invert,
+          smallify: options.smallify,
+          showTrack: options.showTrack,
+          showBars: options.showBars,
+          hs: options.hs !== 0 ? options.hs : undefined,
+          rowSpacing: options.rowSpacing,
+          background: '#151515'
+        };
+      }
+
+      function scheduleRender(card) {
+        if (!card || !card.visible) return;
+        card.dirty = true;
+        if (renderQueue.indexOf(card) !== -1) return;
+        renderQueue.push(card);
+        pumpQueue();
+      }
+
+      function scheduleAll() {
+        cards.forEach(function (card) {
+          if (card.visible) scheduleRender(card);
+        });
+      }
+
+      function pumpQueue() {
+        if (pumping) return;
+        pumping = true;
+        setTimeout(step, 16);
+      }
+
+      function step() {
+        var card = renderQueue.shift();
+        if (!card) { pumping = false; return; }
+        if (!card.visible) { step(); return; }
+        try {
+          renderCard(card);
+        } catch (e) {
+          showPreviewMessage(card, '预览失败：' + (e && e.message ? e.message : e), true);
+        }
+        scheduleStats();
+        setTimeout(step, 16);
+      }
+
+      var statsTimer = null;
+      function scheduleStats() {
+        clearTimeout(statsTimer);
+        statsTimer = setTimeout(updateStats, 200);
+      }
+
+      function showPreviewMessage(card, text, isError, extraClass) {
+        card.stage.innerHTML = '';
+        var div = document.createElement('div');
+        div.className = 'preview-placeholder' + (isError ? ' err' : '') + (extraClass ? ' ' + extraClass : '');
+        div.textContent = text;
+        card.stage.appendChild(div);
+      }
+
+      function renderCard(card) {
+        var text = card.textarea.value;
+        var maxWidth = Math.max(300, (card.stage.clientWidth || 560) - 2);
+
+        if (!text.trim()) {
+          showPreviewMessage(card, '（这条还没有谱面文本）');
+          card.statEl.innerHTML = '<span class="tag">空</span>';
+          card.dirty = false;
+          return;
+        }
+
+        var res = OxPreview.render(text, renderOptions(maxWidth));
+        card.dirty = false;
+        card.lastResult = res;
+
+        if (res.error) {
+          showPreviewMessage(card, '解析失败：' + res.error, true);
+          card.statEl.innerHTML = '<span class="err">解析失败</span>';
+          return;
+        }
+        if (!res.canvas) {
+          showPreviewMessage(card, '没有可绘制的音符');
+          card.statEl.innerHTML = '<span class="tag">0 行</span>';
+          return;
+        }
+
+        card.stage.innerHTML = '';
+        card.stage.appendChild(res.canvas);
+        card.canvas = res.canvas;
+
+        if (options.zoom) {
+          res.canvas.title = '点击查看大图';
+          res.canvas.addEventListener('click', function () { openZoom(card); });
+        }
+
+        var tags = [];
+        tags.push('<span class="tag">' + res.rows + ' 行</span>');
+        tags.push('<span class="tag">' + res.notes + ' 音符</span>');
+        if (res.hs && Math.abs(res.hs - 1) > 1e-6) {
+          tags.push('<span class="tag hs">HS ' + Number(res.hs).toFixed(2) + '</span>');
+        }
+        if (res.flags && res.flags.indexOf('random') !== -1) {
+          tags.push('<span class="tag">随机</span>');
+        }
+        if (res.flags && res.flags.indexOf('invert') !== -1) {
+          tags.push('<span class="tag">颠倒</span>');
+        }
+        card.statEl.innerHTML = tags.join('');
+      }
+
+      /* ---------------- 卡片 ---------------- */
+      function buildCard(record) {
+        var el = document.createElement('article');
+        el.className = 'card';
+        el.innerHTML =
+          '<header class="card-head">' +
+            '<span class="idx"></span>' +
+            '<label class="field">难度' +
+              '<select class="diff">' +
+                OxPreview.DIFFICULTIES.map(function (d) {
+                  return '<option value="' + d.prefix + '">' + d.label + '</option>';
+                }).join('') +
+              '</select>' +
+            '</label>' +
+            '<label class="field">id' +
+              '<input class="id" type="text" inputmode="numeric" pattern="[0-9]*" spellcheck="false" placeholder="曲目 id" />' +
+            '</label>' +
+            '<span class="card-stat"></span>' +
+            '<div class="card-actions">' +
+              '<button class="icon-btn" data-act="toggle" title="收起 / 展开">▾</button>' +
+              '<button class="icon-btn" data-act="copy" title="复制这一条的文本">⧉</button>' +
+              '<button class="icon-btn" data-act="up" title="上移">↑</button>' +
+              '<button class="icon-btn" data-act="down" title="下移">↓</button>' +
+              '<button class="icon-btn" data-act="insert" title="在下面插入一条空记录">＋</button>' +
+              '<button class="icon-btn danger" data-act="remove" title="删除这一条">✕</button>' +
+            '</div>' +
+          '</header>' +
+          '<div class="card-body">' +
+            '<div class="editor"><textarea wrap="off" spellcheck="false" placeholder="在这里输入这条谱面（不要加外层单引号）"></textarea></div>' +
+            '<div class="preview"><div class="preview-stage"></div></div>' +
+          '</div>';
+
+        var card = {
+          uid: record.uid,
+          record: record,
+          el: el,
+          textarea: el.querySelector('textarea'),
+          idInput: el.querySelector('input.id'),
+          diffSelect: el.querySelector('select.diff'),
+          statEl: el.querySelector('.card-stat'),
+          stage: el.querySelector('.preview-stage'),
+          visible: false,
+          dirty: true,
+          collapsed: false
+        };
+
+        card.textarea.value = record.note;
+        card.diffSelect.value = record.difficulty;
+        if (!card.diffSelect.value) {
+          card.diffSelect.value = '鬼';
+          record.difficulty = '鬼';
+        }
+        card.idInput.value = record.id;
+        updateIdValidity(card);
+
+        card.textarea.addEventListener('input', function () {
+          record.note = card.textarea.value;
+          autosizeTextarea(card);
+          cardTokenChanged(card);
+        });
+
+        card.idInput.addEventListener('input', function () {
+          record.id = card.idInput.value;
+          updateIdValidity(card);
+          saveSoon();
+        });
+
+        card.diffSelect.addEventListener('change', function () {
+          record.difficulty = card.diffSelect.value;
+          saveSoon();
+        });
+
+        el.querySelector('.card-actions').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-act]');
+          if (!btn) return;
+          handleCardAction(card, btn.getAttribute('data-act'));
+        });
+
+        card.textarea.addEventListener('keydown', function (e) {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            var start = card.textarea.selectionStart;
+            var end = card.textarea.selectionEnd;
+            card.textarea.value = card.textarea.value.slice(0, start) + '  ' + card.textarea.value.slice(end);
+            card.textarea.selectionStart = card.textarea.selectionEnd = start + 2;
+            record.note = card.textarea.value;
+            cardTokenChanged(card);
+          }
+        });
+
+        /* 懒渲染：滚到视口里才生成预览图 */
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            card.visible = entry.isIntersecting;
+            if (card.visible && card.dirty) scheduleRender(card);
+          });
+        }, { rootMargin: '300px 0px' });
+        io.observe(card.el);
+        card.io = io;
+
+        return card;
+      }
+
+      function cardTokenChanged(card) {
+        updateIdValidity(card);
+        saveSoon();
+        scheduleRender(card);
+      }
+
+      function updateIdValidity(card) {
+        var valid = normalizeId(card.idInput.value) !== null;
+        card.idInput.classList.toggle('invalid', !valid && card.idInput.value !== '');
+        card.record.id = card.idInput.value;
+      }
+
+      function handleCardAction(card, act) {
+        if (act === 'remove') {
+          records = records.filter(function (r) { return r.uid !== card.uid; });
+          rebuild();
+          saveSoon();
+          toast('已删除这一条');
+          return;
+        }
+        if (act === 'toggle') {
+          card.collapsed = !card.collapsed;
+          card.el.classList.toggle('collapsed', card.collapsed);
+          var btn = card.el.querySelector('button[data-act="toggle"]');
+          btn.textContent = card.collapsed ? '▸' : '▾';
+          if (!card.collapsed && card.dirty) scheduleRender(card);
+          return;
+        }
+        if (act === 'copy') {
+          var cid = normalizeId(card.record.id);
+          copyText(OxPreview.buildRandomText([{
+            difficulty: card.record.difficulty,
+            id: cid === null ? 0 : cid,
+            note: card.record.note
+          }]), '已复制这一条（id + 谱面）');
+          return;
+        }
+        if (act === 'up' || act === 'down') {
+          moveRecord(card, act === 'up' ? -1 : 1);
+          return;
+        }
+        if (act === 'insert') {
+          var idx = records.indexOf(card.record);
+          var fresh = makeRecord('鬼', '', '');
+          records.splice(idx + 1, 0, fresh);
+          rebuild();
+          saveSoon();
+          var next = cards[idx + 1];
+          if (next) next.textarea.focus();
+          return;
+        }
+      }
+
+      function moveRecord(card, delta) {
+        var idx = records.indexOf(card.record);
+        var target = idx + delta;
+        if (target < 0 || target >= records.length) return;
+        records.splice(idx, 1);
+        records.splice(target, 0, card.record);
+        rebuild();
+        saveSoon();
+      }
+
+      function cardText(record) {
+        return record.difficulty + 'id' + (normalizeId(record.id) === null ? (record.id || '') : normalizeId(record.id));
+      }
+
+      /* ---------------- 列表重建 ---------------- */
+      function rebuild() {
+        /* 断开旧的观察者，避免泄漏 */
+        cards.forEach(function (c) {
+          if (c.io) c.io.disconnect();
+          if (c.el.parentNode) c.el.parentNode.removeChild(c.el);
+        });
+        cards = [];
+        renderQueue = [];
+        filterHintEl = null;
+
+        if (!records.length) {
+          cardList.innerHTML = '';
+          updateEmptyState();
+          updateStats();
+          return;
+        }
+
+        var frag = document.createDocumentFragment();
+        records.forEach(function (record) {
+          var card = buildCard(record);
+          cards.push(card);
+          frag.appendChild(card.el);
+        });
+        cardList.innerHTML = '';
+        cardList.appendChild(frag);
+        applyWrap();
+        updateEmptyState();
+        updateIndices();
+        updateStats();
+        scheduleAll();
+      }
+
+      var emptyEl = null;
+      function updateEmptyState() {
+        if (emptyEl && emptyEl.parentNode) emptyEl.parentNode.removeChild(emptyEl);
+        emptyEl = null;
+        if (records.length) return;
+        emptyEl = document.createElement('div');
+        emptyEl.className = 'empty';
+        emptyEl.innerHTML =
+          '<div class="big">还没有任何记录</div>' +
+          '用顶部「📂 打开 txt」选择 random.txt，或点「📋 粘贴导入」把整段文本贴进来；<br />' +
+          '也可以直接点 <b>➕ 新增一条</b> 从空白开始写。<br />' +
+          '<span style="font-size:.78rem;color:#6f6960">每一条就是一个窗口：填难度、填曲目 id、写谱面文本，右边即时出预览。</span>';
+        cardList.appendChild(emptyEl);
+      }
+
+      function updateIndices() {
+        var visibleCards = 0;
+        cards.forEach(function (card, i) {
+          var matched = matchesFilter(card.record);
+          card.el.style.display = matched ? '' : 'none';
+          if (matched) {
+            visibleCards++;
+            var idxEl = card.el.querySelector('.idx');
+            if (idxEl) idxEl.textContent = String(i + 1).padStart(2, '0');
+          }
+        });
+        updateFilterHint(visibleCards);
+      }
+
+      var filterHintEl = null;
+      function updateFilterHint(visibleCards) {
+        if (filterHintEl && filterHintEl.parentNode) filterHintEl.parentNode.removeChild(filterHintEl);
+        filterHintEl = null;
+        if (!records.length || visibleCards > 0 || !filterText) return;
+        filterHintEl = document.createElement('div');
+        filterHintEl.className = 'empty';
+        filterHintEl.innerHTML =
+          '<div class="big">没有匹配「' + escapeHtml(filterText) + '」的记录</div>' +
+          '清空右上角「筛选」里的内容，就能看到全部 ' + records.length + ' 条。';
+        cardList.appendChild(filterHintEl);
+      }
+
+      function matchesFilter(record) {
+        if (!filterText) return true;
+        var q = filterText.toLowerCase();
+        return String(record.id).toLowerCase().indexOf(q) !== -1 ||
+          String(record.difficulty).toLowerCase().indexOf(q) !== -1 ||
+          String(record.note).toLowerCase().indexOf(q) !== -1;
+      }
+
+      function updateStats() {
+        var totalNotes = 0;
+        var validIds = 0;
+        var badIds = 0;
+        cards.forEach(function (card) {
+          if (card.lastResult && card.lastResult.notes) totalNotes += card.lastResult.notes;
+          if (normalizeId(card.record.id) !== null) validIds++;
+          else badIds++;
+        });
+        statsEl.innerHTML =
+          '<span>条目 <b>' + records.length + '</b></span>' +
+          '<span>已填 id <b>' + validIds + '</b>' + (badIds ? ' / 待填 <b style="color:var(--danger)">' + badIds + '</b>' : '') + '</span>' +
+          '<span>预览音符 <b>' + totalNotes + '</b></span>';
+      }
+
+      /* ---------------- 筛选 ---------------- */
+      function applyFilter() {
+        filterText = document.getElementById('searchInput').value.trim();
+        cards.forEach(function (card) {
+          var matched = matchesFilter(card.record);
+          card.el.style.display = matched ? '' : 'none';
+          card.visible = matched && card.visible;
+          if (matched) {
+            autosizeTextarea(card);
+            if (card.dirty) scheduleRender(card);
+          }
+        });
+        updateIndices();
+      }
+
+      /* ---------------- 导入 / 导出 ---------------- */
+      function importText(text, source) {
+        var parsed = OxPreview.parseRandomText(text);
+        if (!parsed.length) {
+          toast('没有解析出任何记录：请检查是不是「鬼id2215 + 单引号谱面」这种格式', 'err');
+          return false;
+        }
+        records = parsed.map(function (r) {
+          return makeRecord(r.difficulty, String(r.id), r.note);
+        });
+        rebuild();
+        saveSoon();
+        toast('已导入 ' + records.length + ' 条记录' + (source ? '（' + source + '）' : ''), 'ok');
+        return true;
+      }
+
+      function exportText() {
+        var missing = [];
+        var payload = records.map(function (r, i) {
+          var id = normalizeId(r.id);
+          if (id === null) missing.push(i + 1);
+          return {
+            difficulty: r.difficulty || '鬼',
+            id: id === null ? 0 : id,
+            note: r.note
+          };
+        });
+        if (missing.length) {
+          toast('第 ' + missing.join(', ') + ' 条的 id 不是纯数字，已按 0 导出', 'err');
+        }
+        return OxPreview.buildRandomText(payload);
+      }
+
+      function downloadText(text, filename) {
+        var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      /* 剪贴板：优先 navigator.clipboard，file:// 下退回 execCommand */
+      function copyText(text, okMessage) {
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          document.body.removeChild(ta);
+          if (ok) toast(okMessage || '已复制', 'ok');
+          else toast('复制失败，请手动选中复制', 'err');
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            toast(okMessage || '已复制', 'ok');
+          }, fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      /* ---------------- 自动保存 ---------------- */
+      function saveSoon() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveNow, SAVE_DEBOUNCE);
+      }
+
+      function saveNow() {
+        try {
+          var data = {
+            version: 1,
+            options: options,
+            records: records.map(function (r) {
+              return { difficulty: r.difficulty, id: r.id, note: r.note };
+            })
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) { /* 隐私模式 / file:// 限制：忽略即可 */ }
+      }
+
+      function loadSaved() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          var data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.records) || !data.records.length) return false;
+          records = data.records.map(function (r) {
+            return makeRecord(r.difficulty, r.id == null ? '' : String(r.id), r.note);
+          });
+          if (data.options) {
+            var o = data.options;
+            document.getElementById('optInvert').checked = !!o.invert;
+            document.getElementById('optSmallify').checked = !!o.smallify;
+            document.getElementById('optTrack').checked = o.showTrack !== false;
+            document.getElementById('optBars').checked = o.showBars !== false;
+            document.getElementById('optHs').value = isFinite(o.hs) ? o.hs : 0;
+            document.getElementById('optSpacing').value = isFinite(o.rowSpacing) ? o.rowSpacing : 0.73;
+            document.getElementById('optWrap').checked = !!o.wrap;
+            document.getElementById('optZoom').checked = o.zoom !== false;
+          }
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      /* ---------------- 大图 ---------------- */
+      var zoomState = { record: null, canvas: null };
+
+      function openZoom(card) {
+        var record = card.record;
+        var res = OxPreview.render(record.note, {
+          maxWidth: 0,
+          invert: options.invert,
+          smallify: options.smallify,
+          showTrack: options.showTrack,
+          showBars: options.showBars,
+          hs: options.hs !== 0 ? options.hs : undefined,
+          rowSpacing: options.rowSpacing,
+          background: '#151515'
+        });
+        var body = document.getElementById('zoomBody');
+        body.innerHTML = '';
+        document.getElementById('zoomTitle').textContent =
+          cardText(record) + '　' + (res.rows || 0) + ' 行 / ' + (res.notes || 0) + ' 音符';
+        if (!res.canvas) {
+          body.innerHTML = '<div class="preview-placeholder">' + (res.error ? '解析失败：' + escapeHtml(res.error) : '没有可绘制的音符') + '</div>';
+          zoomState.canvas = null;
+        } else {
+          res.canvas.className = 'zoom-figure';
+          body.appendChild(res.canvas);
+          zoomState.canvas = res.canvas;
+        }
+        zoomState.record = record;
+        document.getElementById('zoomModal').classList.add('open');
+      }
+
+      function closeZoom() {
+        document.getElementById('zoomModal').classList.remove('open');
+      }
+
+      /* ---------------- 事件绑定 ---------------- */
+      function bindEvents() {
+        document.getElementById('fileInput').addEventListener('change', function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          readFile(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btnLoadRandom').addEventListener('click', function () {
+          fetchText('random.txt').then(function (text) {
+            importText(text, 'random.txt');
+          }, function (err) {
+            toast('读取 random.txt 失败：' + err.message + '（可以直接用「打开 txt」选文件）', 'err');
+          });
+        });
+
+        document.getElementById('btnPasteImport').addEventListener('click', function () {
+          document.getElementById('pasteArea').value = OxPreview.buildRandomText(records.map(function (r) {
+            var id = normalizeId(r.id);
+            return { difficulty: r.difficulty, id: id === null ? 0 : id, note: r.note };
+          })).trim();
+          document.getElementById('pasteModal').classList.add('open');
+          setTimeout(function () { document.getElementById('pasteArea').focus(); }, 30);
+        });
+
+        document.getElementById('btnPasteCancel').addEventListener('click', function () {
+          document.getElementById('pasteModal').classList.remove('open');
+        });
+
+        document.getElementById('btnPasteOk').addEventListener('click', function () {
+          var text = document.getElementById('pasteArea').value;
+          if (!text.trim()) {
+            toast('内容为空', 'err');
+            return;
+          }
+          if (importText(text, '粘贴')) {
+            document.getElementById('pasteModal').classList.remove('open');
+          }
+        });
+
+        document.getElementById('btnExport').addEventListener('click', function () {
+          if (!records.length) {
+            toast('还没有可导出的记录', 'err');
+            return;
+          }
+          downloadText(exportText(), 'random.txt');
+          toast('已导出 random.txt', 'ok');
+        });
+
+        document.getElementById('btnCopyAll').addEventListener('click', function () {
+          if (!records.length) {
+            toast('还没有可复制的记录', 'err');
+            return;
+          }
+          copyText(exportText(), '已复制 random.txt 全文');
+        });
+
+        document.getElementById('btnAdd').addEventListener('click', function () {
+          records.push(makeRecord('鬼', '', ''));
+          rebuild();
+          saveSoon();
+          var last = cards[cards.length - 1];
+          if (last) {
+            last.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            last.textarea.focus();
+          }
+        });
+
+        document.getElementById('btnRenderAll').addEventListener('click', function () {
+          cards.forEach(function (c) { c.dirty = true; });
+          scheduleAll();
+          toast('已重新排入渲染队列');
+        });
+
+        document.getElementById('btnClear').addEventListener('click', function () {
+          if (!records.length) return;
+          if (!confirm('清空当前全部 ' + records.length + ' 条记录？（本地备份也会一起覆盖）')) return;
+          records = [];
+          rebuild();
+          saveNow();
+          toast('已清空');
+        });
+
+        document.getElementById('searchInput').addEventListener('input', applyFilter);
+
+        ['optInvert', 'optSmallify', 'optTrack', 'optBars', 'optHs', 'optSpacing', 'optZoom'].forEach(function (id) {
+          document.getElementById(id).addEventListener('change', function () {
+            readOptions();
+            saveSoon();
+            cards.forEach(function (c) { c.dirty = true; });
+            scheduleAll();
+          });
+        });
+
+        document.getElementById('optWrap').addEventListener('change', function () {
+          readOptions();
+          applyWrap();
+          saveSoon();
+        });
+
+        document.getElementById('btnZoomClose').addEventListener('click', closeZoom);
+        document.getElementById('btnZoomDownload').addEventListener('click', function () {
+          if (!zoomState.canvas) return;
+          zoomState.canvas.toBlob(function (blob) {
+            if (!blob) { toast('导出失败', 'err'); return; }
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            var name = (zoomState.record && normalizeId(zoomState.record.id) !== null)
+              ? zoomState.record.difficulty + 'id' + normalizeId(zoomState.record.id)
+              : 'taiko-preview';
+            a.download = name + '.png';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          }, 'image/png');
+        });
+
+        document.getElementById('zoomModal').addEventListener('click', function (e) {
+          if (e.target === document.getElementById('zoomModal')) closeZoom();
+        });
+        document.getElementById('pasteModal').addEventListener('click', function (e) {
+          if (e.target === document.getElementById('pasteModal')) {
+            document.getElementById('pasteModal').classList.remove('open');
+          }
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            if (records.length) {
+              downloadText(exportText(), 'random.txt');
+              toast('已导出 random.txt', 'ok');
+            }
+          }
+          if (e.key === 'Escape') {
+            closeZoom();
+            document.getElementById('pasteModal').classList.remove('open');
+          }
+        });
+
+        /* 关闭页面前把未落盘的改动写进本地备份 */
+        window.addEventListener('beforeunload', saveNow);
+
+        /* 拖放文件导入 */
+        window.addEventListener('dragover', function (e) {
+          e.preventDefault();
+        });
+        window.addEventListener('drop', function (e) {
+          e.preventDefault();
+          var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) readFile(file);
+        });
+      }
+
+      function readFile(file) {        if (!/\.txt$/i.test(file.name)) {
+          toast('建议选择 .txt 文件', 'err');
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          importText(String(reader.result || ''), file.name);
+        };
+        reader.onerror = function () {
+          toast('读取文件失败', 'err');
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      function fetchText(url) {
+        return fetch(url).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        });
+      }
+
+      /* 支持 ?load=xxx.txt：页面一打开就读取并导入（http 打开时可用；
+         file:// 下浏览器会拦 fetch，此时请用「打开 txt」按钮） */
+      function maybeAutoLoad() {
+        var src = null;
+        try {
+          src = new URLSearchParams(location.search || '').get('load');
+        } catch (e) { src = null; }
+        if (!src) return false;
+        fetchText(src).then(function (text) {
+          importText(text, src);
+        }, function (err) {
+          toast('自动加载 ' + src + ' 失败：' + err.message + '（file:// 下请用「打开 txt」）', 'err');
+        });
+        return true;
+      }
+
+      /* ---------------- 启动 ---------------- */
+      function init() {
+        readOptions();
+        var restored = loadSaved();
+        readOptions();
+        bindEvents();
+        rebuild();
+        if (restored) {
+          toast('已恢复上次编辑的内容（' + records.length + ' 条）');
+        }
+        var autoLoading = maybeAutoLoad();
+        OxPreview.ready.then(function () {
+          cards.forEach(function (c) { c.dirty = true; });
+          scheduleAll();
+        });
+        /* 首次访问、没有本地数据、也没有 ?load 时，给一个格式示例避免空白 */
+        if (!restored && !autoLoading && !records.length) {
+          records = [
+            makeRecord('鬼', '2215', '|xxooooxxooooxxoo|xxooooxxooooxxoo|xxxxooxxxxooxxoo|x'),
+            makeRecord('里', '2246', '|[ooo(o]ooo)oo[ooo(o]ooo)oooooo|x x xx[xxxxx]xxxoxxx|o')
+          ];
+          rebuild();
+          saveSoon();
+          toast('已放入 2 条示例；用「打开 txt」可以导入你自己的 random.txt');
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+
+</html>

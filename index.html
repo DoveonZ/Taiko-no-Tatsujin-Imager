@@ -1228,8 +1228,186 @@
         max-height: 200px;
       }
 
+      /* ---- 歌曲名牌生成器（第 4 页）----
+         桌面端第二行是「第一行宽度的 1/8 × 8 个」，到手机上每格只剩约 44px，
+         再配 246px 的高度就成了一条竖长条（看着像被拉伸）。
+         所以窄屏直接减列数并同步压低窗口高度，让每格接近方一点。 */
+      #nameplateContainer {
+        gap: 10px;
+      }
+      .asset-preview-row {
+        grid-template-columns: repeat(4, 1fr);   /* 4 列 × 2 行 */
+      }
+      .asset-preview {
+        min-height: 176px;
+        padding: 6px 4px;
+        gap: 4px;
+      }
+      .asset-preview canvas {
+        height: 140px;
+      }
+      .asset-preview figcaption {
+        font-size: 0.66rem;
+      }
+      /* 名牌预览本身是按比例缩放的（max-width:100% + height:auto），
+         不会被拉伸；这里只是把周围的留白收紧，多留点宽度给画布 */
+      .music-nameplate-preview {
+        padding: 8px;
+        min-height: 0;
+      }
+      .nameplate-controls {
+        gap: 6px;
+      }
+      .nameplate-controls input[type="number"] {
+        width: 72px;
+      }
+
       :root {
         --ctrl-height: 36px;
+      }
+    }
+
+    /* 手机竖屏再收一档：2 列 × 4 行，每格接近正方形 */
+    @media (max-width: 480px) {
+      .asset-preview-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .asset-preview {
+        min-height: 158px;
+      }
+      .asset-preview canvas {
+        height: 124px;
+      }
+    }
+
+    /* ============================================================
+       [CSS-12] 曲目信息卡（竖版卡片）
+       ------------------------------------------------------------
+       浮层两栏：左侧控件（封面上传 / 谱师名 / 下载），右侧卡片预览。
+       卡片画布固定 1000×2000，显示尺寸由 CSS 压到视口内。
+       ============================================================ */
+    .ic-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 2500;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .ic-box {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      width: min(1000px, 100%);
+      max-height: calc(100vh - 32px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ic-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      flex: 0 0 auto;
+    }
+    .ic-head h3 {
+      font-size: 1.05rem;
+    }
+    .ic-close {
+      border: none;
+      background: transparent;
+      font-size: 1.05rem;
+      line-height: 1;
+      cursor: pointer;
+      color: var(--text-secondary);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-family: var(--font-ui);
+    }
+    .ic-close:hover {
+      background: var(--input-bg);
+      color: var(--text);
+    }
+    .ic-body {
+      display: flex;
+      gap: 20px;
+      padding: 18px 20px 20px;
+      overflow: auto;
+      align-items: flex-start;
+    }
+    .ic-side {
+      flex: 0 0 296px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .ic-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-start;
+    }
+    .ic-field > label {
+      font-weight: bold;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    .ic-field input[type="text"] {
+      width: 100%;
+      height: var(--ctrl-height);
+      padding: 0 10px;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      background: var(--input-bg);
+      font-family: var(--font-ui);
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+    .ic-hint {
+      font-size: 0.76rem;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+    .ic-cover-name {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+    .ic-preview {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      background: #0f1720;
+      border-radius: var(--radius-sm);
+      padding: 10px;
+    }
+    .ic-preview canvas {
+      display: block;
+      width: auto;
+      height: min(72vh, 760px);
+      max-width: 100%;
+      border-radius: 4px;
+    }
+    @media (max-width: 768px) {
+      .ic-body {
+        flex-direction: column;
+      }
+      .ic-side {
+        flex: 0 0 auto;
+        width: 100%;
+      }
+      .ic-preview {
+        width: 100%;
+      }
+      .ic-preview canvas {
+        width: 100%;
+        height: auto;
       }
     }
   </style>
@@ -1332,7 +1510,7 @@
         <!-- 「加载TJA / 编码」已移到输入框上方的 .tja-file-row -->
         <div class="control-item" id="hsControlItem">
           <label for="hsInput" style="font-weight:bold;">HS</label>
-          <input type="number" id="hsInput" value="1.0" step="0.1" min="0.1" />
+          <input type="number" id="hsInput" value="1.0" step="0.1" />
         </div>
         <!-- 随机 / 颠倒 / 大音符小化：TJA 模式下会被【移动】到预览区
              （难度、视图两个下拉框后面），OX 模式下留在工具栏原位。
@@ -1378,6 +1556,10 @@
           <input type="number" id="rowSpacingInput" value="0.73" step="0.01" min="0.1" />
         </div>
         <button class="btn tja-only" id="btnOptions">其他选项</button>
+        <!-- 曲目信息卡：把曲名 / 难度 / combo / BPM 排成一张竖版卡片。
+             它是 .tja-only，TJA 模式下会跟着其他按钮一起搬进预览区操作行
+             （见 movableViewButtons）；OX 模式没有谱面信息，不出现。 -->
+        <button class="btn tja-only" id="btnInfoCard" title="把曲名/难度/BPM/连击/流速做成一张竖版信息卡">曲目信息卡</button>
         <!-- 生图风格：决定用哪一套渲染出图。
              TaikoImager = 本应用原来的画法（默认，行为不变）；
              Tja Tools   = 把同一份 TJA 交给 tja-tools 的绘制链路出图。
@@ -1758,6 +1940,44 @@
     </div>
   </div>
 
+  <!-- 曲目信息卡浮层（画布绘制见脚本 [JS-24]）
+       把生图标题栏里的「曲名 / 难度牌 / 连击数 / BPM 范围」重排成一张竖版卡片：
+       上半是 1:1 封面（用户上传，曲名贴左上角），下半是难度牌 + combo + BPM，
+       再往下是谱师名（居中）和最底部一栏「流速 / 最高密度」两行。
+       封面与谱师名在左边填，其余信息随当前 TJA 自动更新。 -->
+  <div id="infoCardModal" class="ic-modal" style="display:none;">
+    <div class="ic-box">
+      <div class="ic-head">
+        <h3>曲目信息卡</h3>
+        <button class="ic-close" id="icCloseBtn" title="关闭">✕</button>
+      </div>
+      <div class="ic-body">
+        <div class="ic-side">
+          <div class="ic-field">
+            <label>封面（1:1，居中裁切）</label>
+            <span class="file-upload btn" id="icCoverBtn">
+              🖼 选择封面
+              <input type="file" id="icCoverInput" accept="image/*" />
+            </span>
+            <span class="ic-cover-name" id="icCoverName">未选择</span>
+          </div>
+          <div class="ic-field">
+            <label for="icCharterInput">谱师名</label>
+            <input type="text" id="icCharterInput" placeholder="谱面作者（打开时自动读 TJA 的 MAKER）" spellcheck="false" autocomplete="off" />
+          </div>
+          <p class="ic-hint">
+            曲名 / 难度 / 等级 / BPM 范围 / 连击数 / 流速 / 最高密度都取自当前 TJA，换谱面或改难度会自动更新。<br>
+            曲名贴左上角（过长自动分两行）、谱师名居中，都用堪亭流白字黑边；画布 1000×2000。
+          </p>
+          <button class="btn btn-primary" id="icDownloadBtn">下载信息卡</button>
+        </div>
+        <div class="ic-preview">
+          <canvas id="icCanvas" width="1000" height="2000"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 新增：HS调整弹窗 -->
   <div id="hsModal" style="display:none; position:fixed; top:0;left:0;width:100%;height:100%; background:rgba(0,0,0,0.5); z-index:1002; align-items:center; justify-content:center;">
     <div style="background:var(--card-bg); border-radius:var(--radius); padding:24px; max-width:350px; width:90%; box-shadow:var(--shadow-lg);">
@@ -1815,6 +2035,7 @@
          [JS-18] 字符映射表        [JS-19] 快捷示例
          [JS-20] 初始化与全局事件绑定
          [JS-21] 歌曲名牌生成
+         [JS-24] 曲目信息卡（封面 + 难度牌 + combo + BPM + 谱师名 + 流速/最高密度）
        ============================================================================ */
     (() => {
       /* ==================== [JS-01] DOM 元素引用 ==================== */
@@ -1876,6 +2097,8 @@
       const tutorialBox = document.getElementById('tutorialBox');
       const divergenceWarning = document.getElementById('divergenceWarning');
       const btnDownloadImage = document.getElementById('btnDownloadImage');
+      /* 曲目信息卡入口（浮层里的控件在 [JS-24] 里引用，绘制也在那里） */
+      const btnInfoCard = document.getElementById('btnInfoCard');
       /* 生图风格：「下载图片」旁的下拉框。imageStyleItem 是要跟着按钮一起
          搬进 TJA 操作行的外层节点（见 movableViewButtons）。 */
       const imageStyleItem = document.getElementById('imageStyleItem');
@@ -1912,6 +2135,8 @@
       const loadingOverlay = document.getElementById('loadingOverlay');
       const loadingVideo = document.getElementById('loadingVideo');
       const barImage = new Image();
+      /* 分支样式小节线（*|）：素材缺失时回退普通 Bar.png */
+      const barBranchImage = new Image();
       const optFixedBpm = document.getElementById('optFixedBpm');
       const optFixedBpmValue = document.getElementById('optFixedBpmValue');
       const btnFixedBpm = document.getElementById('btnFixedBpm');
@@ -2680,6 +2905,10 @@
           checkAllLoaded();
         };
         barImage.src = 'img/Bar.png';
+
+        barBranchImage.onload = () => scheduleRender();
+        barBranchImage.onerror = () => {};
+        barBranchImage.src = 'img/Bar_Branch.png';
       }
 
       /* ==================== [JS-04b] TJA 文本解码 ====================
@@ -2918,7 +3147,22 @@
 
       /* ==================== [JS-06] ox 解析（parseGlobal） ==================== */
       function parseGlobal(input) {
-        const norm = expandRepeat(normalize(input));
+        /* 标注行正文换成私有区占位符：不参与 normalize / expandRepeat。
+           只去掉尾随空白，“标注”与文字之间的空格保留（与脚本版 _extract_annotation_lines 对齐）。 */
+        const annotationTexts = [];
+        const protectedInput = String(input).split('\n').map(line => {
+          const stripped = line.replace(/^[ \t]*/, '');
+          if (!stripped.startsWith('标注')) return line;
+          annotationTexts.push(stripped.slice(2).replace(/[ \t]+$/, ''));
+          return '标注\ue000' + (annotationTexts.length - 1) + '\ue001';
+        }).join('\n');
+        function annotationText(holder) {
+          const matched = String(holder).trim().match(/^\ue000([0-9]+)\ue001$/);
+          if (!matched) return String(holder).trim();
+          const idx = parseInt(matched[1], 10);
+          return (idx >= 0 && idx < annotationTexts.length) ? annotationTexts[idx] : '';
+        }
+        const norm = expandRepeat(normalize(protectedInput));
         const rows = [];
         let cur = [];
         const typeStack = [],
@@ -2926,6 +3170,8 @@
         let pendHigh = false,
           pendBar = false,
           pendTransparent = false,
+          pendBarBranch = false,
+          pendBarTransparent = false,
           bracketIdCounter = 0;
         const curlLeftStack = [],
           sliderStack = [],
@@ -2951,13 +3197,13 @@
         for (let i = 0; i < norm.length; i++) {
           const ch = norm[i];
               // 如果检测到"标注"行，跳过整行
-          if (ch === '标' && i + 1 < norm.length && norm[i + 1] === '注') {
+          if (i === lineStartIndex && ch === '标' && i + 1 < norm.length && norm[i + 1] === '注') {
               const newlineIdx = norm.indexOf('\n', i);
               if (newlineIdx === -1) {
                   // 没有换行符，标注是最后一行，处理完后直接结束
-                  const annotateStr = norm.slice(i + 2).trim();
-                  if (rows.length > 0) {
-                      const lastElements = rows[rows.length - 1];
+                  const annotateStr = annotationText(norm.slice(i + 2));
+                  const lastElements = [...rows].reverse().find(r => r.length > 0) || [];
+                  if (lastElements.length) {
                       const chars = [...annotateStr];
                       let idx = 0;
                       for (const el of lastElements) {
@@ -2970,9 +3216,9 @@
                   }
                   break;
               }
-              const annotateStr = norm.slice(i + 2, newlineIdx).trim();
-              if (rows.length > 0) {
-                  const lastElements = rows[rows.length - 1];
+              const annotateStr = annotationText(norm.slice(i + 2, newlineIdx));
+              const lastElements = [...rows].reverse().find(r => r.length > 0) || [];
+              if (lastElements.length) {
                   const chars = [...annotateStr];
                   let idx = 0;
                   for (const el of lastElements) {
@@ -3015,7 +3261,14 @@
             };
             if (pendHigh) { el.highlight = true; pendHigh = false; }
             if (pendTransparent) { el.transparent = true; pendTransparent = false; }
-            if (pendBar) { el.hasBar = true; pendBar = false; }
+            if (pendBar) {
+              el.hasBar = true;
+              if (pendBarBranch) el.barBranch = true;
+              if (pendBarTransparent) el.barTransparent = true;
+              pendBar = false;
+              pendBarBranch = false;
+              pendBarTransparent = false;
+            }
             if (currentBgMode !== 'n') el.bgColor = getSpecialBgColor(currentBgMode);
             push(el);
             i++; // 跳过下一个字符
@@ -3026,8 +3279,8 @@
 
               const lineText = norm.slice(lineStartIndex, i).trim();
 
-              // 普通行处理（标注行已在前面被跳过）
-              if (cur.length) rows.push(cur);
+              // 普通行处理（标注行已在前面被跳过）；空行同样成行，占一段行距
+              rows.push(cur);
               cur = [];
               if (!'()[]{}'.includes(ch)) {
                   pendHigh = false;
@@ -3046,7 +3299,12 @@
             continue;
           }
           if (ch === '|' || ch === '/' || ch === '\\') {
+            /* *| 分支样式小节线、~| 半透明小节线：修饰符在小节线处消费，不再传给音符 */
             pendBar = true;
+            pendBarBranch = pendHigh;
+            pendBarTransparent = pendTransparent;
+            pendHigh = false;
+            pendTransparent = false;
             continue;
           }
           if ('oxOXcC -+=lLbQatpsuryYUiI'.includes(ch) || ch === ' ') {
@@ -3099,7 +3357,11 @@
 
             if (pendBar) {
               el.hasBar = true;
+              if (pendBarBranch) el.barBranch = true;
+              if (pendBarTransparent) el.barTransparent = true;
               pendBar = false;
+              pendBarBranch = false;
+              pendBarTransparent = false;
             }
 
             if (ch === 'l' || ch === 'L' || ch === 't') {   // 不再包含 'C'
@@ -3188,9 +3450,9 @@
         const lastLineText = norm.slice(lineStartIndex).trim();
         if (lastLineText.startsWith('标注')) {
           cur = [];
-          const annotateStr = lastLineText.slice(2).trim();
-          if (rows.length > 0) {
-            const lastElements = rows[rows.length - 1];
+          const annotateStr = annotationText(lastLineText.slice(2));
+          const lastElements = [...rows].reverse().find(r => r.length > 0) || [];
+          if (lastElements.length) {
             const chars = [...annotateStr];
             let idx = 0;
             for (const el of lastElements) {
@@ -3211,7 +3473,7 @@
             r[i].curlGapToNext = idx < curlIntervals.length ? curlIntervals[idx++] : 1;
           }
         }
-        return rows.filter(r => r.length > 0);
+        return rows;
       }
 
       /* ==================== [JS-07] 音符几何计算（边界 / 中心） ==================== */
@@ -3386,7 +3648,13 @@
         }
         let x = 0,
           prevGapSource = null;
-        const unitGap = (baseGap || DEFAULT_GAP) * hsScale;
+        /* 长条内部一格（头 → 身 → 尾）的宽度：与普通音符共用同一套括号 / 卷曲规则。
+           ( ) 是 2/3、[ ] 是 1/2；{ }N 通过 prev.curlGapToNext 改变间距；
+           只有相邻两个元素共享同一个括号 id 时才按括号缩放。
+           旧实现固定用 unitGap，括号和花括号对长条长度都完全无效。 */
+        const sliderStepGap = (prev, cur) => (baseGap || DEFAULT_GAP) * hsScale *
+          (prev ? getGapFactor(prev.pathFactors, cur.pathFactors) : 1) *
+          (prev && prev.curlGapToNext ? prev.curlGapToNext : 1);
         for (let i = 0; i < elements.length; i++) {
           const el = elements[i];
           const isHead = headSet.has(i),
@@ -3402,18 +3670,14 @@
             continue;
           }
           if (isInside) {
-            const pair = [...tailInfoMap.values()].find(p => i > p.headIdx && i < p.tailIdx);
-            if (pair) {
-              const headPos = pos[pair.headIdx];
-              pos.push(headPos + (i - pair.headIdx) * unitGap);
-            } else pos.push(x);
+            /* 按相邻元素的实际间距累加，长条长度才会跟着括号变化 */
+            pos.push(pos[i - 1] + sliderStepGap(elements[i - 1], el));
             continue;
           }
           if (isTail) {
             const pair = tailInfoMap.get(i);
-            if (pair) {
-              const headPos = pos[pair.headIdx];
-              x = headPos + (pair.tailIdx - pair.headIdx) * unitGap;
+            if (pair && i > 0) {
+              x = pos[i - 1] + sliderStepGap(elements[i - 1], el);
             }
             pos.push(x);
             prevGapSource = el;
@@ -3443,8 +3707,8 @@
         let colorSegments = [];
         {
           let currentColor = null;
-          let startX = null;
-          let endX = null;
+          let segStart = null;
+          let segEnd = null;
           for (let i = 0; i < elements.length; i++) {
             const el = elements[i];
             if (el._virtualTail) continue;
@@ -3454,23 +3718,28 @@
             const color = el.bgColor || null;
 
             if (color !== currentColor) {
-              if (currentColor !== null && startX !== null && endX !== null) {
-                colorSegments.push({ startX, endX, color: currentColor });
+              if (currentColor !== null && segStart !== null && segEnd !== null) {
+                colorSegments.push({ startX: segStart, endX: segEnd, color: currentColor });
               }
               currentColor = color;
               if (color !== null) {
-                startX = left;
-                endX = right;
+                segStart = Math.min(left, right);
+                segEnd = Math.max(left, right);
               } else {
-                startX = null;
-                endX = null;
+                segStart = null;
+                segEnd = null;
               }
             } else if (color !== null) {
-              endX = right;
+              segStart = Math.min(segStart, left);
+              segEnd = Math.max(segEnd, right);
             }
           }
-          if (currentColor !== null && startX !== null && endX !== null) {
-            colorSegments.push({ startX, endX: maxX - minX, color: currentColor });
+          if (currentColor !== null && segStart !== null && segEnd !== null) {
+            colorSegments.push({
+              startX: segStart,
+              endX: Math.max(segEnd, maxX - minX),
+              color: currentColor
+            });
           }
         }
         /* 多行合并时的对齐基准：用「小节线」而不是「第一个音符」。
@@ -3526,6 +3795,8 @@
           canvas.width = Math.ceil(layout.width);
           canvas.height = rowH + (layout.bpmList ? BPM_LABEL_HEIGHT : 0);
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          /* 空行（含纯空格行）只占高度：不画轨道、小节线、音符 */
+          if (!layout.elements.length || layout.elements.every(el => el.type === 'space')) return;
           /* 皮肤底色（默认皮肤不铺，保持透明） */
           const sk = skin();
           if (sk.chartBg) {
@@ -3538,7 +3809,7 @@
                   if (layout.segments && layout.segments.length) {
                       for (const seg of layout.segments) {
                           ctx.fillStyle = sk.gogoFill || getGogoBgColor(layout.branchType || 'COMMON', seg.gogo);
-                          ctx.fillRect(seg.startX, 0, seg.endX - seg.startX, FIXED_HEIGHT);
+                          ctx.fillRect(Math.min(seg.startX, seg.endX), 0, Math.abs(seg.endX - seg.startX), FIXED_HEIGHT);
                       }
                   } else {
                       ctx.fillStyle = sk.gogoFill || getGogoBgColor(layout.branchType || 'COMMON', false);
@@ -3553,7 +3824,7 @@
               if (layout.colorSegments) {
                   for (const seg of layout.colorSegments) {
                       ctx.fillStyle = seg.color;
-                      ctx.fillRect(seg.startX, 0, seg.endX - seg.startX, FIXED_HEIGHT);
+                      ctx.fillRect(Math.min(seg.startX, seg.endX), 0, Math.abs(seg.endX - seg.startX), FIXED_HEIGHT);
                   }
               }
               ctx.fillStyle = sk.barBlack;
@@ -3564,7 +3835,7 @@
               if (layout.scrollSegments && !visualFocusActive) {
                   for (const seg of layout.scrollSegments) {
                       ctx.fillStyle = seg.isNotOne ? sk.laneFillAlt : sk.laneFill;
-                      ctx.fillRect(seg.startX, grayY, seg.endX - seg.startX, DECORATION_GRAY);
+                      ctx.fillRect(Math.min(seg.startX, seg.endX), grayY, Math.abs(seg.endX - seg.startX), DECORATION_GRAY);
                   }
               } else {
                   ctx.fillStyle = sk.laneFill;
@@ -3604,14 +3875,18 @@
                   if (!el.hasBar) continue;
                   const cx = layout.positions[i] + IMG_SMALL / 2 - layout.minX;
                   const barlineOff = el.barlineEnabled === false;
+                  /* *| 用分支样式小节线（Bar_Branch.png）；~| 以 1/2 透明度绘制 */
+                  const barImg = (el.barBranch && barBranchImage.complete && barBranchImage.naturalWidth > 0)
+                    ? barBranchImage : barImage;
                   ctx.save();
                   if (barlineOff) ctx.globalAlpha = BARLINE_OFF_ALPHA;
-                  if (barImage.complete && barImage.naturalWidth > 0) {
-                      const bw = barImage.naturalWidth || 5;
+                  else if (el.barTransparent) ctx.globalAlpha = 0.5;
+                  if (barImg.complete && barImg.naturalWidth > 0) {
+                      const bw = barImg.naturalWidth || 5;
                       /* 小节线纵向覆盖整条轨道：音符区上下各留一小段，
                          原来用贴图原始高度 200 居中会在轨道两端露空 */
-                      const bh = Math.max(barImage.naturalHeight || 200, FIXED_HEIGHT);
-                      ctx.drawImage(barImage, cx - bw / 2, noteCenterY - bh / 2, bw, bh);
+                      const bh = Math.max(barImg.naturalHeight || 200, FIXED_HEIGHT);
+                      ctx.drawImage(barImg, cx - bw / 2, noteCenterY - bh / 2, bw, bh);
                   }
                   ctx.restore();
               }
@@ -3929,7 +4204,7 @@
                           if (currentTransparent) ctx.globalAlpha = 0.5;
                           ctx.save();
                           ctx.translate(-layout.minX, 0);
-                          ctx.drawImage(mImg, headX, 97.5 - midH / 2, tailX - headX, midH);
+                          ctx.drawImage(mImg, Math.min(headX, tailX), 97.5 - midH / 2, Math.abs(tailX - headX), midH);
                           ctx.restore();
                           ctx.globalAlpha = 1;
                       }
@@ -4047,7 +4322,7 @@
                               ctx.save();
                               ctx.translate(-layout.minX, 0);
                               ctx.globalAlpha = 0.7;
-                              ctx.drawImage(c2, headX, 73.5, tailX - headX, 48);
+                              ctx.drawImage(c2, Math.min(headX, tailX), 73.5, Math.abs(tailX - headX), 48);
                               ctx.globalAlpha = 1;
                               ctx.restore();
                           }
@@ -6337,8 +6612,8 @@ function openImagePreview(canvas) {
         let colorSegments = [];
         {
           let currentColor = null;
-          let startX = null;
-          let endX = null;
+          let segStart = null;
+          let segEnd = null;
           for (let i = 0; i < elements.length; i++) {
             const el = elements[i];
             if (el._virtualTail) continue;
@@ -6348,27 +6623,28 @@ function openImagePreview(canvas) {
             const color = el.bgColor || null;
 
             if (color !== currentColor) {
-              // 结束上一段
-              if (currentColor !== null && startX !== null && endX !== null) {
-                colorSegments.push({ startX, endX, color: currentColor });
+              if (currentColor !== null && segStart !== null && segEnd !== null) {
+                colorSegments.push({ startX: segStart, endX: segEnd, color: currentColor });
               }
-              // 开始新段
               currentColor = color;
               if (color !== null) {
-                startX = left;
-                endX = right;
+                segStart = Math.min(left, right);
+                segEnd = Math.max(left, right);
               } else {
-                startX = null;
-                endX = null;
+                segStart = null;
+                segEnd = null;
               }
             } else if (color !== null) {
-              // 更新当前段的结束位置
-              endX = right;
+              segStart = Math.min(segStart, left);
+              segEnd = Math.max(segEnd, right);
             }
           }
-          // 最后一段：若仍有颜色，则延伸到布局末尾
-          if (currentColor !== null && startX !== null && endX !== null) {
-            colorSegments.push({ startX, endX: maxX - minX, color: currentColor });
+          if (currentColor !== null && segStart !== null && segEnd !== null) {
+            colorSegments.push({
+              startX: segStart,
+              endX: Math.max(segEnd, maxX - minX),
+              color: currentColor
+            });
           }
         }
         // BPM 变化点列表
@@ -7500,6 +7776,10 @@ function openImagePreview(canvas) {
         });
       }
       function render() {
+        /* 曲目信息卡若开着，谱面信息一变就重排一次（曲名 / 难度 / BPM / combo
+           都取自当前谱面）。它只画自己的画布，不参与主图渲染，
+           所以放在分流之前、与「生图风格」无关。 */
+        infoCardRefreshIfOpen();
         /* Tja Tools 风格：所有「该重画了」的路径都统一走它自己的出图链路。
            全应用的按钮/监听最后都汇到 render()（切页面、改文本、改 HS、
            颠倒/随机/小音符/行宽/其他选项…），在这里分流一次就全覆盖；
@@ -8090,6 +8370,9 @@ function openImagePreview(canvas) {
       }
 
       function renderNow() {
+        /* 曲目信息卡：这条路径也会被直接 scheduleRender() 触发（改文本、拖滑块），
+           不一定经过 render()，所以这里再挂一次；卡片内部用 rAF 合并重画。 */
+        infoCardRefreshIfOpen();
         /* 第二道分流：有些监听是直接 scheduleRender()（rAF → renderNow），
            没经过 render()。这里再挡一次，确保 Tja Tools 风格下本应用管线绝不
            去画图覆盖 tja-tools 的那张（否则每次敲键盘都会闪一下错图）。 */
@@ -8111,8 +8394,12 @@ function openImagePreview(canvas) {
         let rowLayouts;
         /* HS 上限保护：HS 过大时单行画布宽度会突破浏览器的画布/导出上限
            （Chrome 单边 ~65535px、总面积 ~2.68e8px²），toDataURL 会静默产出 "data:," */
-        const hsVal = parseFloat(hsInput.value) || 1,
-          hsScale = Math.min(Math.max(hsVal > 0 ? hsVal : 1, 0.25), 4);
+        const hsVal = parseFloat(hsInput.value),
+          /* 支持负 HS：负数表示整行坐标水平镜像（素材仍正向绘制）；
+             绝对值仍按 0.25~4 夹取，避免超大 HS 撑破浏览器画布上限 */
+          hsScale = Number.isFinite(hsVal) && hsVal !== 0
+            ? Math.sign(hsVal) * Math.min(Math.max(Math.abs(hsVal), 0.25), 4)
+            : 1;
         const doInvert = invertActive,
           doSmall = smallifyActive;
         /* 单行在画布上占用的高度：关闭「显示轨道」时底部黑条/灰条不再绘制，
@@ -8175,7 +8462,9 @@ function openImagePreview(canvas) {
           }
         } else {
           const rows = parseGlobal(replaceChineseNotes(inputValue));
-          rowLayouts = rows.map(e => layoutLine(e, hsScale)).filter(l => l.elements.some(e => e.type !== 'space'));
+          /* 空行同样成行、占一段行距：压成空布局只保留高度，不画轨道与音符 */
+          rowLayouts = rows.map(e => layoutLine(
+            e.some(el => el.type !== 'space') ? e : [], hsScale));
         }
         currentRowLayouts = rowLayouts;
         infoBar.innerHTML = `行数:${rowLayouts.length} | 音符:${rowLayouts.reduce((s, l) => s + l.elements.filter(e => e.type !== 'space' || e.isSlider).length, 0)} | HS:${hsScale.toFixed(2)} | 样式:${currentStyle}`;
@@ -9963,6 +10252,8 @@ function openImagePreview(canvas) {
            其他选项，操作行里就落在「注重目视」与「其他选项」中间。 */
         { el: rowWidthItem, slot: tjaQuickSlots[6] },
         { el: btnOptions, slot: tjaQuickSlots[6] },
+        /* 曲目信息卡跟在「其他选项」后面（同一槽位，顺序即 append 顺序） */
+        { el: btnInfoCard, slot: tjaQuickSlots[6] },
         /* 生图风格与「下载图片」同槽：先 append 风格菜单，再 append 下载按钮，
            于是操作行里就是「生图风格 ▾ 下载图片」，且一起贴右。 */
         { el: imageStyleItem, slot: tjaQuickSlots[7] },
@@ -11181,6 +11472,415 @@ function openImagePreview(canvas) {
         render();
       }
 
+      /* ==================== [JS-24] 曲目信息卡（画布 1000×2000） ====================
+         把生图标题栏里的那一套信息（曲名 / 难度牌 / 连击数 / BPM 范围）重新排成
+         一张竖版卡片：
+             0 … CARD_COVER_H              上半 1:1 封面（用户上传，cover 居中裁切），
+                                            曲名用堪亭流白字黑边贴左上角
+                                            （过长分两行，优先在空格处断开）
+             CARD_COVER_H … CARD_PANEL_BOTTOM
+                                            难度牌（左）+ 连击数（右）+ BPM 牌（右下）
+             CARD_PANEL_BOTTOM … CARD_CHARTER_BOTTOM
+                                            谱师名（堪亭流白字黑边，水平居中）
+             CARD_CHARTER_BOTTOM … 底边     两行：流速范围 / 最高密度（左对齐）
+         封面与谱师名由用户提供；难度 / 等级 / BPM / combo 全部取自当前 TJA
+         （selectedCourse 与 computeCourseStats），换谱面时随 render() 自动重排。
+         这张卡片自己画自己的画布，不参与主图渲染，也不受「生图风格」影响。 */
+      const infoCardModal = document.getElementById('infoCardModal');
+      const icCanvas = document.getElementById('icCanvas');
+      const icCoverInput = document.getElementById('icCoverInput');
+      const icCoverName = document.getElementById('icCoverName');
+      const icCharterInput = document.getElementById('icCharterInput');
+      const icDownloadBtn = document.getElementById('icDownloadBtn');
+      const icCloseBtn = document.getElementById('icCloseBtn');
+
+      const CARD_W = 1000;
+      /* 原来是 2:3.5（高 1750）。底部新增「流速 / 最高密度」一栏后拉长到 2000（2:4）：
+         宽度不变、只向下延伸，上半与难度区的位置全部保持原样。 */
+      const CARD_H = 2000;
+      const CARD_COVER_H = CARD_W;          // 上半 1:1 封面
+      const CARD_PANEL_BOTTOM = 1500;       // 难度 / combo / BPM 这一块的底边
+      /* 谱师条：1500…1700（200 高，只放一行名字）；1700…底边是两行信息栏。
+         以前谱师条留到 1750、信息栏只剩 250，字号 84 的第一行会压到 1700 那条金线上，
+         所以把谱师条收窄 50、整块让给信息栏。 */
+      const CARD_CHARTER_BOTTOM = 1700;
+      const CARD_CELL = CARD_W / 20;        // 棋盘格边长（与标题栏同一套视觉尺度）
+      const CARD_GOLD_H = CARD_CELL * 0.5;  // 金线高 = 半格
+      /* 曲名贴左上角：X = 左边界；TOP_PAD = 第一行墨迹顶部距卡片顶。
+         过长时分两行（优先空格断开），两行都用同一条左边线。 */
+      const CARD_TITLE_X = 44;
+      const CARD_TITLE_TOP_PAD = 18;
+      /* 下半区排版：想挪位置只改这几个数就行（示意图里的难度牌 / combo / BPM 三块） */
+      const CARD_PAD = 70;                  // 内容距卡片左右边缘
+      const CARD_ROW_CY = 1160;             // 难度牌与 combo 的共同中线（鼓 300 高 → 1010…1310）
+      const CARD_BPM_PLATE = { x: 300, y: 1310, w: CARD_W - 370, h: 160 };
+      const CARD_CHARTER_CY = 1600;         // 谱师名中线（谱师条 1500…1700）
+      /* 最底部一栏：两行信息（第一行流速、第二行最高密度）的中线。
+         信息栏 1700…2000：顶金线 1700…1725、底金线 1975…2000。
+         78 号字墨迹半高约 46，所以第一行中线≥1771、第二行中线≤1929 就不压线；
+         取 1795 / 1908，上下各留 ~20px、两行之间 ~35px。 */
+      const CARD_INFO_LINES = [1795, 1908];
+      const CARD_INFO_FONT_SIZE = 78;       // 底部两行的字号
+
+      let infoCardOpened = false;
+      let infoCardCover = null;        // 用户上传的封面（Image）
+      let infoCardCoverUrl = null;     // 上一张封面的 objectURL，换图时释放
+
+      /* 棋盘底：先铺深色、再只画浅色格（同标题栏，避免逐格交替在缩放后露出细缝） */
+      function paintCardChecker(ctx, w, h) {
+        ctx.fillStyle = TITLE_CHECKER_COLOR_A;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = TITLE_CHECKER_COLOR_B;
+        const cols = Math.ceil(w / CARD_CELL) + 1;
+        const rows = Math.ceil(h / CARD_CELL) + 1;
+        const b = 0.4;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (((r + c) & 1) === 0) continue;
+            ctx.fillRect(c * CARD_CELL - b, r * CARD_CELL - b,
+              CARD_CELL + b * 2, CARD_CELL + b * 2);
+          }
+        }
+      }
+
+      /* 圆角矩形路径（BPM 牌用）。不依赖 ctx.roundRect，老 Safari 也能跑。 */
+      function cardRoundRect(ctx, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.arcTo(x + w, y, x + w, y + rr, rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+        ctx.lineTo(x + rr, y + h);
+        ctx.arcTo(x, y + h, x, y + h - rr, rr);
+        ctx.lineTo(x, y + rr);
+        ctx.arcTo(x, y, x + rr, y, rr);
+        ctx.closePath();
+      }
+
+      /* 把一段文字截到 maxW 内（末尾加省略号）。ctx.font 必须已经设好。 */
+      function truncateToWidth(ctx, text, maxW) {
+        if (ctx.measureText(text).width <= maxW) return text;
+        let out = text;
+        while (out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
+        return out + '…';
+      }
+
+      /* 卡片文字自适应：先逐级缩字号，缩到 minSize 还放不下就截断加省略号。
+         返回 { text, size }，保证用它在 maxW 宽度内一定画得下（不会顶出卡片）。 */
+      function fitCardText(ctx, text, maxW, startSize, minSize, family) {
+        let size = startSize;
+        ctx.save();
+        while (size > minSize) {
+          ctx.font = `${size}px ${family}`;
+          if (ctx.measureText(text).width <= maxW) break;
+          size -= 4;
+        }
+        ctx.font = `${size}px ${family}`;
+        const out = truncateToWidth(ctx, text, maxW);
+        ctx.restore();
+        return { text: out, size };
+      }
+
+      /* 曲名第一行的墨迹中线：让顶部固定离卡片顶 CARD_TITLE_TOP_PAD。
+         堪亭流墨迹大约上下各占 0.5 字号，外面还有 0.085 字号的黑边。 */
+      function cardTitleCY(size) {
+        return size * 0.5 + size * TITLE_OUTLINE_RATIO + CARD_TITLE_TOP_PAD;
+      }
+
+      /* 曲名排版：一行放得下就一行；过长则分两行 —— 优先在空格处断开
+         （取最靠中间的空格，让两行长度接近、字号能大一点），没有空格就按长度中点硬断。
+         两行缩到最小字号仍放不下时才截断（兜底，正常谱面不会走到）。 */
+      function layoutCardTitle(ctx, text, maxW, family) {
+        const SINGLE_START = 170;   // 单行最大字号
+        const SINGLE_MIN = 100;     // 单行缩到它仍放不下 → 换两行
+        const DOUBLE_START = 140;   // 两行时的最大字号
+        const DOUBLE_MIN = 56;      // 两行的最小字号（再小就截断）
+        const STEP = 4;
+
+        /* 1) 单行 */
+        for (let size = SINGLE_START; size >= SINGLE_MIN; size -= STEP) {
+          ctx.font = `${size}px ${family}`;
+          if (ctx.measureText(text).width <= maxW) return { lines: [text], size };
+        }
+
+        /* 2) 两行：找最靠中间的空格（全角空格也算）；找不到就按中点断 */
+        let cut = -1;
+        let bestDist = Infinity;
+        const mid = text.length / 2;
+        for (let i = 1; i < text.length - 1; i++) {
+          if (!/\s/.test(text[i])) continue;
+          const dist = Math.abs(i - mid);
+          if (dist < bestDist) { bestDist = dist; cut = i; }
+        }
+        if (cut < 0) cut = Math.max(1, Math.floor(mid));
+        const line1 = (cut > 0 ? text.slice(0, cut) : text).trim();
+        const line2 = text.slice(cut).trim();
+        if (!line2) return { lines: [line1], size: SINGLE_MIN };
+
+        for (let size = DOUBLE_START; size >= DOUBLE_MIN; size -= STEP) {
+          ctx.font = `${size}px ${family}`;
+          if (ctx.measureText(line1).width <= maxW &&
+            ctx.measureText(line2).width <= maxW) {
+            return { lines: [line1, line2], size };
+          }
+        }
+        /* 3) 兜底：两行都缩到最小还放不下，各自截断 */
+        ctx.font = `${DOUBLE_MIN}px ${family}`;
+        return {
+          lines: [truncateToWidth(ctx, line1, maxW), truncateToWidth(ctx, line2, maxW)],
+          size: DOUBLE_MIN
+        };
+      }
+
+      /* BPM 牌：圆角深色底 + 金色描边，文字居中（白字黑边、字号随牌宽自适应） */
+      function paintCardBpmPlate(ctx, x, y, w, h, text, family) {
+        cardRoundRect(ctx, x, y, w, h, 20);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = TITLE_GOLD_COLOR;
+        ctx.stroke();
+        if (!text) return;
+        const fit = fitCardText(ctx, text, w - 90, 116, 40, family);
+        drawOutlinedCenteredText(ctx, fit.text, x + w / 2, y + h / 2, `${fit.size}px ${family}`);
+      }
+
+      function drawInfoCard() {
+        if (!icCanvas || !icCanvas.getContext) return;
+        const ctx = icCanvas.getContext('2d');
+        if (!ctx) return;
+        if (icCanvas.width !== CARD_W || icCanvas.height !== CARD_H) {
+          icCanvas.width = CARD_W;
+          icCanvas.height = CARD_H;
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, CARD_W, CARD_H);
+
+        const titleFamily = `"DFPKanteiryu","KaiTi",serif`;
+        const course = selectedCourse;
+
+        /* ---- ① 棋盘底（整张铺满；封面会把它上半盖住） ---- */
+        paintCardChecker(ctx, CARD_W, CARD_H);
+
+        /* ---- ② 上半 1:1 封面 ---- */
+        const hasCover = !!(infoCardCover && infoCardCover.complete &&
+          infoCardCover.naturalWidth > 0 && infoCardCover.naturalHeight > 0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, CARD_W, CARD_COVER_H);
+        ctx.clip();
+        if (hasCover) {
+          /* cover：等比缩放到刚好铺满 1:1 区域，多出来的部分居中裁掉 */
+          const iw = infoCardCover.naturalWidth;
+          const ih = infoCardCover.naturalHeight;
+          const k = Math.max(CARD_W / iw, CARD_COVER_H / ih);
+          const sw = CARD_W / k;
+          const sh = CARD_COVER_H / k;
+          ctx.drawImage(infoCardCover, (iw - sw) / 2, (ih - sh) / 2, sw, sh,
+            0, 0, CARD_W, CARD_COVER_H);
+        } else {
+          /* 没上传封面：压暗棋盘 + 一句提示，版式仍然完整可见 */
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+          ctx.fillRect(0, 0, CARD_W, CARD_COVER_H);
+          drawOutlinedCenteredText(ctx, '点击左侧「选择封面」', CARD_W / 2, CARD_COVER_H / 2,
+            `64px ${titleFamily}`);
+        }
+        ctx.restore();
+
+        /* ---- ③ 封面顶部的曲名（堪亭流白字黑边，贴左上角；过长时拆两行）
+               文字下面垫一条横贯整张卡片、与曲名同高的半透明黑条：
+               宽度铺满、图层在封面之上、文字之下，标题压在照片上也能看清。 ---- */
+        const titleText = course && course.title ? String(course.title).trim() : '';
+        if (titleText) {
+          const lay = layoutCardTitle(ctx, titleText, CARD_W - CARD_TITLE_X * 2, titleFamily);
+          const fontOf = (size) => `${size}px ${titleFamily}`;
+          const cy1 = cardTitleCY(lay.size);
+          const lineGap = lay.size * 1.28;
+          /* 条高取 1.15×字号：把 0.085 字号的黑边也算进去，
+             否则描边会从黑条上下边缘露出一点点。 */
+          const barH = lay.size * 1.15;
+          const barTop = cy1 - barH / 2;
+          const barBottom = (lay.lines.length > 1 ? cy1 + lineGap + barH / 2 : cy1 + barH / 2);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+          ctx.fillRect(0, barTop, CARD_W, barBottom - barTop);
+
+          drawOutlinedText(ctx, lay.lines[0], CARD_TITLE_X, cy1, fontOf(lay.size));
+          if (lay.lines.length > 1) {
+            /* 两行：行距 1.28 字号，保证上下墨迹（含黑边）不会叠在一起 */
+            drawOutlinedText(ctx, lay.lines[1], CARD_TITLE_X, cy1 + lineGap, fontOf(lay.size));
+          }
+        }
+
+        /* 封面与下半之间的金线：压在封面的底边上，不占下半的高度 */
+        ctx.fillStyle = TITLE_GOLD_COLOR;
+        ctx.fillRect(0, CARD_COVER_H - CARD_GOLD_H, CARD_W, CARD_GOLD_H);
+
+        /* ---- ④ 下半：难度牌（左）+ 连击数（右）+ BPM 牌（右下） ---- */
+        const stats = (course && computeCourseStats()) || null;
+        const courseVal = (course && typeof course.courseValue === 'number')
+          ? course.courseValue : null;
+
+        /* 难度牌：与生图标题栏同一张面板图、同一套等级数字贴法 */
+        if (course) paintDifficultyPanel(ctx, CARD_PAD, CARD_ROW_CY, courseVal, course.level);
+
+        /* 连击数：右对齐，右边距与左边难度牌保持对称 */
+        if (stats) {
+          const comboCount = Math.max(0, Math.round(stats.combo || 0));
+          const badgeW = measureComboBadge(comboCount).outW;
+          paintComboBadge(ctx, CARD_W - CARD_PAD - badgeW, CARD_ROW_CY, comboCount);
+        }
+
+        /* BPM 牌：一行 BPM 范围（无 BPM 时只画空牌，保持版式稳定） */
+        let bpmText = '';
+        if (stats && (stats.bpmMin > 0 || stats.bpmMax > 0)) {
+          const a = stats.bpmMin > 0 ? Math.round(stats.bpmMin) : Math.round(stats.bpmMax);
+          const b = stats.bpmMax > 0 ? Math.round(stats.bpmMax) : Math.round(stats.bpmMin);
+          bpmText = a === b ? `BPM ${a}` : `BPM ${a}–${b}`;
+        }
+        paintCardBpmPlate(ctx, CARD_BPM_PLATE.x, CARD_BPM_PLATE.y,
+          CARD_BPM_PLATE.w, CARD_BPM_PLATE.h, bpmText, titleFamily);
+
+        /* 流速（BPM × SCROLL 的范围）与最高密度（相当于多少 BPM 的 16 分）
+           —— 口径与谱面统计面板完全一致：stats.flowMin/flowMax、stats.peakBpm。 */
+        let flowLine = '流速范围：BPM —';
+        let peakLine = '最高密度：BPM —';
+        if (stats) {
+          if (stats.flowMax > 0) {
+            const a = Math.round(stats.flowMin);
+            const b = Math.round(stats.flowMax);
+            /* 按「xx〜xx」的范围格式输出。这里用日文波浪线 U+301C 而不是半角 "~"：
+               堪亭流字体没有 ASCII "~"，回退字体画出来的波浪会又小又缩在字顶，
+               和周围的白字完全不是一个重量。整谱同一流速时也写成 x〜x，版式统一。 */
+            flowLine = `流速范围：BPM ${a}〜${b}`;
+          }
+          if (stats.peakBpm > 0) {
+            peakLine = `最高密度：BPM ${Math.round(stats.peakBpm)} 的 16 分`;
+          }
+        }
+
+        /* ---- ⑤ 谱师名：与下半块之间一条金线，名字在这一条里水平居中 ---- */
+        ctx.fillStyle = TITLE_GOLD_COLOR;
+        ctx.fillRect(0, CARD_PANEL_BOTTOM, CARD_W, CARD_GOLD_H);
+
+        const charter = icCharterInput ? icCharterInput.value.trim() : '';
+        if (charter) {
+          const fit = fitCardText(ctx, charter, CARD_W - CARD_PAD * 2, 120, 48, titleFamily);
+          drawOutlinedCenteredText(ctx, fit.text, CARD_W / 2, CARD_CHARTER_CY, `${fit.size}px ${titleFamily}`);
+        }
+
+        /* ---- ⑥ 最底部一栏：第一行流速范围、第二行最高密度（都左对齐） ---- */
+        ctx.fillStyle = TITLE_GOLD_COLOR;
+        ctx.fillRect(0, CARD_CHARTER_BOTTOM, CARD_W, CARD_GOLD_H);
+
+        const infoMaxW = CARD_W - CARD_PAD * 2;
+        const flowFit = fitCardText(ctx, flowLine, infoMaxW, CARD_INFO_FONT_SIZE, 44, titleFamily);
+        drawOutlinedText(ctx, flowFit.text, CARD_PAD, CARD_INFO_LINES[0], `${flowFit.size}px ${titleFamily}`);
+        const peakFit = fitCardText(ctx, peakLine, infoMaxW, CARD_INFO_FONT_SIZE, 44, titleFamily);
+        drawOutlinedText(ctx, peakFit.text, CARD_PAD, CARD_INFO_LINES[1], `${peakFit.size}px ${titleFamily}`);
+
+        /* 底部收边金线 */
+        ctx.fillStyle = TITLE_GOLD_COLOR;
+        ctx.fillRect(0, CARD_H - CARD_GOLD_H, CARD_W, CARD_GOLD_H);
+      }
+
+      function openInfoCard() {
+        if (!infoCardModal) return;
+        const course = selectedCourse;
+        /* 谱师名默认取 TJA 里写的 MAKER / 全局 MAKER；用户已经填过就不覆盖 */
+        if (icCharterInput && !icCharterInput.value.trim() && course) {
+          icCharterInput.value = String(course.maker || course.globalMaker || '').trim();
+        }
+        infoCardModal.style.display = 'flex';
+        infoCardOpened = true;
+        drawInfoCard();
+      }
+
+      function closeInfoCard() {
+        if (!infoCardModal) return;
+        infoCardModal.style.display = 'none';
+        infoCardOpened = false;
+      }
+
+      /* render() / renderNow() 每次都会叫它：卡片开着时按最新谱面重排。
+         用 rAF 合并成一次 —— 拖滑块、改文本会连着触发多轮渲染，
+         卡片画布 1000×1750，没必要每轮都重画。 */
+      let infoCardRafPending = false;
+      function infoCardRefreshIfOpen() {
+        if (!infoCardOpened || infoCardRafPending) return;
+        infoCardRafPending = true;
+        requestAnimationFrame(() => {
+          infoCardRafPending = false;
+          if (infoCardOpened) drawInfoCard();
+        });
+      }
+
+      if (btnInfoCard) btnInfoCard.addEventListener('click', openInfoCard);
+      if (icCloseBtn) icCloseBtn.addEventListener('click', closeInfoCard);
+      if (infoCardModal) {
+        /* 点遮罩关闭（与其它弹窗一致） */
+        infoCardModal.addEventListener('click', (e) => {
+          if (e.target === infoCardModal) closeInfoCard();
+        });
+      }
+      if (icCharterInput) {
+        icCharterInput.addEventListener('input', () => {
+          if (infoCardOpened) drawInfoCard();
+        });
+      }
+      if (icCoverInput) {
+        icCoverInput.addEventListener('change', () => {
+          const file = icCoverInput.files && icCoverInput.files[0];
+          if (!file) return;
+          if (infoCardCoverUrl) {
+            URL.revokeObjectURL(infoCardCoverUrl);
+            infoCardCoverUrl = null;
+          }
+          let url;
+          try {
+            url = URL.createObjectURL(file);
+          } catch (e) {
+            alert('封面图片读取失败：' + (e && e.message ? e.message : e));
+            return;
+          }
+          infoCardCoverUrl = url;
+          const img = new Image();
+          img.onload = () => {
+            infoCardCover = img;
+            if (icCoverName) icCoverName.textContent = file.name;
+            drawInfoCard();
+          };
+          img.onerror = () => {
+            alert('封面图片无法解码，请换一张 PNG / JPG');
+          };
+          img.src = url;
+        });
+      }
+      if (icDownloadBtn) {
+        icDownloadBtn.addEventListener('click', () => {
+          drawInfoCard();
+          const base = ((selectedCourse && selectedCourse.title) || 'info-card')
+            .replace(/[\\/:*?"<>|]/g, '_');
+          if (typeof icCanvas.toBlob === 'function') {
+            icCanvas.toBlob(blob => {
+              if (blob) downloadBlob(blob, `${base}.card.png`);
+              else alert('信息卡导出失败：画布超出浏览器上限。');
+            }, 'image/png');
+          } else {
+            const url = icCanvas.toDataURL('image/png');
+            if (!url || url === 'data:,') {
+              alert('信息卡导出失败：画布超出浏览器上限。');
+              return;
+            }
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${base}.card.png`;
+            a.click();
+          }
+        });
+      }
+
       /* ==================== [JS-20] 初始化与全局事件绑定 ==================== */
       async function loadCustomFont() {
         try {
@@ -11403,6 +12103,8 @@ function openImagePreview(canvas) {
 
       /* 只负责「tja 模式开关 + 各页面容器的显隐」，不含 URL 同步 */
       function applyPageLayout(id) {
+        /* 曲目信息卡是页面级 fixed 遮罩，切换页面时一并收起，免得挡住新页面 */
+        closeInfoCard();
         const conf = isPageId(id) ? PAGE_MAP[id] : PAGE_MAP['1'];
         if (id === '2') {
           /* 切换前先记下原来是不是 tja。从 ox 切过来时，输入框里是 ox 字符串
