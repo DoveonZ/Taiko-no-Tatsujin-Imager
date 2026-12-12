@@ -7458,6 +7458,65 @@ function openImagePreview(canvas) {
         return out;
       }
 
+      /* ---------------------------------------------------------------
+         双打（两个 #START P1 / #START P2 段）合并。
+         tja-tools 的解析器不区分 P1/P2 —— 所有 #START 段的数据会被串成
+         同一条轨道，于是渲染出来是「1P 的全部小节接 2P 的全部小节」。
+         但它本来就支持「分歧」（#N / #E / #M）：同一个位置上的各分支会在
+         同一行里上下叠成多条轨道（drawChart.js 的 rowDelta 与
+         branches.indexOf(bt) * 24）。
+         所以这里把 1P / 2P 直接包成 #N / #E 两个分支 —— 它俩就会按分歧的
+         方式并排交错，而不是一整个接在后面。
+         2P 落在 E 分支上，轨道底色自然取 ROW_COLOR.E = #609f9f
+         （见 tja-tools/src/js/drawChart.js:21）。
+         --------------------------------------------------------------- */
+      function mergeDoubleTja(text) {
+        const lines = String(text || '').split(/\r\n?|\n/);
+        const firstStart = lines.findIndex(l => /^\s*#START\b/i.test(l));
+        if (firstStart < 0) return text;
+        const headerLines = lines.slice(0, firstStart);
+
+        const p1 = [];
+        const p2 = [];
+        let cur = 0;          // 0 = 不在 #START..#END 内
+        let sawP2 = false;
+        for (let i = firstStart; i < lines.length; i++) {
+          const t = lines[i].trim();
+          const mStart = /^#START\b(.*)$/i.exec(t);
+          if (mStart) {
+            const arg = mStart[1] || '';
+            if (/P2\b/i.test(arg)) { cur = 2; sawP2 = true; }
+            else cur = 1;
+            continue;         // #START 本身不写进去，拼装时统一补
+          }
+          if (/^#END\b/i.test(t)) { cur = 0; continue; }
+          if (cur === 1) p1.push(lines[i]);
+          else if (cur === 2) p2.push(lines[i]);
+        }
+        if (!sawP2) return text;
+        const p1Text = p1.join('\n');
+        const p2Text = p2.join('\n');
+        if (!p1Text.trim() || !p2Text.trim()) return text;
+        /* 本身已经是分歧谱就不再套一层：嵌套 #BRANCHSTART 会打乱分支排版 */
+        if (/^[ \t]*#BRANCHSTART\b/im.test(p1Text) || /^[ \t]*#BRANCHSTART\b/im.test(p2Text)) {
+          return text;
+        }
+
+        return headerLines.join('\n')
+          + '\n#START\n'
+          + '#BRANCHSTART\n'
+          + '#N\n' + p1Text + '\n'
+          + '#E\n' + p2Text + '\n'
+          + '#BRANCHEND\n'
+          + '#END\n';
+      }
+
+      /* tja-tools 出图；双打时先改写成 N/E 双分支再交给库排版 */
+      function renderTjaToolsChart(lib, text, opts) {
+        const merged = mergeDoubleTja(text);
+        return lib.renderChart(decorateTjaTitleForTjaTools(merged, opts), opts);
+      }
+
       /* 标题过长时先省略号、再逐步缩小字号，保证不会压到右侧的总连击数面板 */
       function fitTextToWidth(ctx, text, maxWidth) {
         if (!text) return '';
@@ -10866,7 +10925,7 @@ function openImagePreview(canvas) {
             await lib.init();
             /* 先让提示渲染出来：绘制是同步的，会占住主线程 */
             await new Promise(resolve => setTimeout(resolve, 0));
-            const result = lib.renderChart(decorateTjaTitleForTjaTools(text, opts), opts);
+            const result = renderTjaToolsChart(lib, text, opts);
             /* await 期间同样可能已经切走，再确认一次 */
             if (!tjaToolsStyleActive()) return;
             if (token !== tjaToolsPreviewToken) return;     // 期间又改了，丢弃这次结果
@@ -10917,7 +10976,7 @@ function openImagePreview(canvas) {
           if (tjaToolsPreviewKey === key && tjaToolsPreviewCanvas) {
             canvas = tjaToolsPreviewCanvas;
           } else {
-            const rendered = lib.renderChart(decorateTjaTitleForTjaTools(text, opts), opts);
+            const rendered = renderTjaToolsChart(lib, text, opts);
             canvas = withQrOverlay(rendered.canvas, qrUrl, rendered.headers);
           }
 
