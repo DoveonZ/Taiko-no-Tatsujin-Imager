@@ -2009,6 +2009,21 @@
       </div>
     </div>
   </div>
+  <!-- 异难度合并显示：按顺序点两个难度，先点的在第一行、后点的在第二行 -->
+  <div id="crossMergeModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:3000; align-items:center; justify-content:center;">
+    <div style="background:var(--card-bg); border-radius:var(--radius); padding:24px; max-width:560px; width:92%; max-height:82vh; overflow:auto; box-shadow:var(--shadow-lg);">
+      <h3 style="margin-bottom:8px;">异难度合并显示</h3>
+      <p style="margin:0 0 14px; font-size:0.85rem; opacity:0.75;">
+        按顺序点两个难度：先点的显示在<b>第一行</b>，后点的显示在<b>第二行</b>。再点一次可取消。
+      </p>
+      <div id="crossList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      <div id="crossChosen" style="margin-top:12px; font-size:0.85rem; line-height:1.6; opacity:0.85;"></div>
+      <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" id="btnCrossClear">清空</button>
+        <button class="btn btn-primary" id="btnCrossClose">完成</button>
+      </div>
+    </div>
+  </div>
   <!-- tja-tools 的谱面渲染库（由 tja-tools/build/build-tja-render.mjs 打包）。
        「生图风格 = Tja Tools」时用它出图；万一没加载成功，也只是这个选项报错，
        不影响 TaikoImager 原有的任何功能。 -->
@@ -2338,6 +2353,9 @@
       /* 副标题为空（没写 SUBTITLE 或全是空白）时，把第二行整体上移这么多，
          同时标题栏总高也减同样的值 —— 否则中间那条副标题带会留成空白。 */
       const TITLE_NO_SUB_SHIFT = 140;
+      /* 异难度合并显示时，标题栏要多容纳一行信息行（第二行难度）。 */
+      const TITLE_CROSS_ROW_GAP = 400;   // 第二行信息中心相对第一行的下移量
+      const TITLE_CROSS_EXTRA_H = 400;   // 标题栏因多一行信息增加的净高
       const TITLE_FONT_SIZE = 250;     // 标题字号
       /* 副标题（SUBTITLE 头）：与标题同一字体，字号更小，单独占一行 */
       const TITLE_SUB_ENABLED = true;  // 是否显示副标题行
@@ -2348,8 +2366,16 @@
         String(c.subtitle).trim());
       /* 标题栏实际高度：有副标题用满高，没有则减掉那条空白带。
          画布高度、布局预算、绘制三处都必须用这一个函数，否则会互相错位。 */
-      const titleBandHeight = (c) => courseHasSubtitle(c)
-        ? TITLE_BAND_HEIGHT : (TITLE_BAND_HEIGHT - TITLE_NO_SUB_SHIFT);
+      /* 异难度合并显示是否生效（两个难度都选好了才算） */
+      const isCrossMergeOn = () => !!(crossMergePair && crossMergePair.length === 2);
+      /* 标题栏实际高度：有副标题用满高，没有则减掉那条空白带；
+         异难度合并显示时再多一行信息行的高度。
+         画布高度、布局预算、绘制三处都必须用这一个函数，否则会互相错位。 */
+      const titleBandHeight = (c) => {
+        const base = courseHasSubtitle(c)
+          ? TITLE_BAND_HEIGHT : (TITLE_BAND_HEIGHT - TITLE_NO_SUB_SHIFT);
+        return base + (isCrossMergeOn() ? TITLE_CROSS_EXTRA_H : 0);
+      };
       const TITLE_ANNO_FONT_SIZE = 96; // 标注字号
       const TITLE_OUTLINE_RATIO = 0.085;  // 黑边宽 / 字号
       const TITLE_ROW_GAP = 22;        // 第二行各元素间距
@@ -2634,6 +2660,10 @@
       let branchViewMode = 'M';
       let rowSpacing = 0.73;   // 行距倍率
       let doubleViewMode = 'SINGLE';
+      /* 异难度合并显示：按顺序选中的两个难度视图（先点的在第一行，后点的在第二行）。
+         每个元素形如 { course, branch, side, label }：
+           branch = 'N'/'E'/'M' → 分歧谱的一个分支；side = 'P1'/'P2' → 双打谱的一侧。 */
+      let crossMergePair = [];
       let rowMergeCache = new Map();
       let imgOSmall, imgXSmall, imgOBig, imgXBig,
         imgC1, imgC2, imgC3,
@@ -4999,6 +5029,19 @@ function openImagePreview(canvas) {
             const gogo = token.gogo;
             let el;
 
+            /* 彩球（9）头到 8 之间的一切符号都算 0：这期间不产生音符、
+               不触发长条强制收尾、也不算「重复的长条头」。
+               注意原来的 `continue`（isRollStart && sliderStack.length）会直接跳过、
+               不产生任何元素 —— 于是 `9009` 只有 3 个元素，却按 4 个位置算 baseGap，
+               整小节短了 1/4。这里改成补一个空白占位，位置就不会丢。 */
+            const topSliderEntry = sliderStack.length ? sliderStack[sliderStack.length - 1] : null;
+            const inColorBalloon = !!(topSliderEntry && topSliderEntry.el && topSliderEntry.el.type === 'colorballoon');
+            if (inColorBalloon && ch !== '8') {
+                el = {
+                    type: 'space', pathFactors: [1], hasBar: false, curlGapToNext: 1,
+                    scrollFactor, gogo
+                };
+            } else {
             // ---------- 长条收尾前处理 ----------
             /* 连打开着时遇到「非空白且非长条」的音符，先补一个强制尾巴，
                再把该音符作为普通音符插入（参考 parseTJA.js:159-169）。
@@ -5074,15 +5117,28 @@ function openImagePreview(canvas) {
                 };
               }
             } else if (ch === '9') {
-                el = {
-                    type: 'colorballoon', pathFactors: [1], hasBar: false, curlGapToNext: 1,
-                    scrollFactor, gogo, isBalloon: true, sliderRole: 'head'
-                };
-                el.balloonSize = getNextBalloonSize();
-                el.sliderId = sliderIdCounter++;
-                el.hasTail = true;
-                sliderStack.push({ el, isBig: false, isBalloon: true });
-                activeSliderTypes.push('balloon');
+                /* 彩球（balloonEx）：9 开头、8 结尾。但谱面常在「休止 8」前再写
+                   一个 9（如 `9009` / `8`），这个 9 不是新气球的开始。
+                   tja-tools 的 getNotes 里，长条开着时后续的长条类符号会被直接
+                   continue 跳过（parseTJA.js:148-152），等价于「不产生新头」。
+                   原来这里无条件新建 head，会多出一个永远等不到尾巴的气球，
+                   该小节的气球长度因此被算短。 */
+                if (sliderStack.length) {
+                    el = {
+                        type: 'space', pathFactors: [1], hasBar: false, curlGapToNext: 1,
+                        scrollFactor, gogo
+                    };
+                } else {
+                    el = {
+                        type: 'colorballoon', pathFactors: [1], hasBar: false, curlGapToNext: 1,
+                        scrollFactor, gogo, isBalloon: true, sliderRole: 'head'
+                    };
+                    el.balloonSize = getNextBalloonSize();
+                    el.sliderId = sliderIdCounter++;
+                    el.hasTail = true;
+                    sliderStack.push({ el, isBig: false, isBalloon: true });
+                    activeSliderTypes.push('balloon');
+                }
             } else if (ch === '0' && activeSliderTypes.length) {
               const currentType = activeSliderTypes[activeSliderTypes.length - 1];
               let bodyType;
@@ -5100,6 +5156,7 @@ function openImagePreview(canvas) {
                 type: fallbackType || mapDigit[ch] || 'space', pathFactors: [1], hasBar: false,
                 curlGapToNext: 1, scrollFactor, gogo
               };
+            }
             }
 
             // ---------- BPM 与 SCROLL 标注逻辑（含流速固定） ----------
@@ -6112,6 +6169,17 @@ function openImagePreview(canvas) {
           layouts.push(buildLayoutFromGroup(group));
         }
         buildCrossLayoutSliders(layouts);
+        /* BPM 标注也要跟着 HS 走：开了 HS 之后谱面被整体缩放，
+           标注数字应显示「缩放后的等效 BPM」（HS2 → 所有 BPM ×2）。
+           bpmList 是在 buildLayoutFromGroup 里按原始显示 BPM 生成的，
+           这里统一乘一次 hs（布局缓存键里已带 hs，所以不会串味）。 */
+        if (hs !== 1) {
+          for (const l of layouts) {
+            if (l.bpmList) {
+              for (const b of l.bpmList) b.value *= hs;
+            }
+          }
+        }
         return { layouts, pattern };
       }
       /* ==================== [JS-12] 练习谱生成 ==================== */
@@ -6830,6 +6898,18 @@ function openImagePreview(canvas) {
            免得出现「选了分歧但画面不变、下拉还弹回去」的怪象。 */
         const isDblCourse = selectedCourse?.viewType === 'double';
         const viewItems = [];
+        /* 「异难度合并显示」固定在第一个：可以把任意两个难度并排画在一起。
+           选它不会改变 branchViewMode / doubleViewMode，只是把 crossMergePair
+           填上两个难度（点开弹窗来选）。 */
+        viewItems.push({
+          value: 'x:cross', mode: 'cross', label: '异难度合并显示', group: '交叉'
+        });
+        /* 普通谱面（无分歧、非双打）再补一个「普通谱面」占位：
+           否则下拉里只有「异难度合并显示」一项，会显示成默认选中它，
+           让人以为已经进了合并模式。 */
+        if (!selectedCourse?.hasBranch && !isDblCourse) {
+          viewItems.push({ value: 'x:none', mode: 'none', label: '单一难度', group: '交叉' });
+        }
         if (selectedCourse?.hasBranch && !isDblCourse) {
           [['N', '普通谱面'], ['E', '玄人谱面'], ['M', '达人谱面'], ['ALL', '合并显示']]
             .forEach(([v, label]) => {
@@ -6859,9 +6939,16 @@ function openImagePreview(canvas) {
           opt.value = it.value;
           /* 标签直接用完整名称（普通谱面 / 玄人谱面 / …），不再加「分歧：」前缀 */
           opt.textContent = it.label;
-          /* 选中项：标签自己的维度对上自己的状态变量 */
-          const isCurrent = it.group === '视图' ? (it.mode === doubleViewMode)
-            : (it.mode === branchViewMode);
+          /* 选中项：标签自己的维度对上自己的状态变量。
+             「异难度合并显示」与普通视图互斥 —— 它在生效时独占选中态。 */
+          const isCurrent = it.value === 'x:cross'
+            ? isCrossMergeOn()
+            : it.value === 'x:none'
+              ? !isCrossMergeOn()
+              : isCrossMergeOn()
+                ? false
+                : (it.group === '视图' ? (it.mode === doubleViewMode)
+                  : (it.mode === branchViewMode));
           if (isCurrent) opt.selected = true;
           viewSelect.appendChild(opt);
         });
@@ -6880,6 +6967,167 @@ function openImagePreview(canvas) {
       function isTagTeamCourse(course) {
         return (course?.title && course.title.startsWith('【双打】'));
       }
+
+      /* ---------------- 异难度合并显示 ---------------- */
+      /* 可选难度：普通谱面 1 项；分歧谱拆成 N/E/M；双打谱拆成 P1/P2。 */
+      function crossMergeOptions() {
+        const out = [];
+        const branchNames = { N: '普通', E: '玄人', M: '达人' };
+        for (const c of tjaCourses) {
+          const name = (c.name || '').trim();
+          if (c.viewType === 'double') {
+            for (const side of ['P1', 'P2']) {
+              out.push({ course: c, side, branch: null, label: name + ' · ' + side });
+            }
+          } else if (c.hasBranch) {
+            for (const b of ['N', 'E', 'M']) {
+              out.push({ course: c, side: null, branch: b, label: name + ' · ' + branchNames[b] });
+            }
+          } else {
+            out.push({ course: c, side: null, branch: null, label: name });
+          }
+        }
+        return out;
+      }
+
+      function crossOptionKey(o) {
+        return (o.course?.name || '') + '|' + (o.branch || '') + '|' + (o.side || '');
+      }
+
+      /* 取这个选项「当前」对应的 course 对象。
+         输入框一改就会重新解析出全新的 course 对象，而 crossMergePair 里存的是
+         旧对象 —— 不换新的话，改谱面后合并显示画出来的还是旧内容（不刷新）。 */
+      function crossMergeCourse(o) {
+        if (!o) return null;
+        const name = (o.course?.name || '').trim();
+        if (!name) return o.course || null;
+        const fresh = tjaCourses.find(c => (c.name || '').trim() === name);
+        return fresh || o.course;
+      }
+
+      /* 该难度视图包含的行（分歧取 COMMON+分支，双打取对应一侧） */
+      function rowsOfCrossOption(o) {
+        const c = crossMergeCourse(o);
+        if (!c) return [];
+        if (o.side) return o.side === 'P1' ? (c.p1Rows || []) : (c.p2Rows || []);
+        if (o.branch) return (c.rows || []).filter(r => r.branch === 'COMMON' || r.branch === o.branch);
+        return c.rows || [];
+      }
+
+      /* 给某一侧难度算统计。computeCourseStats 读全局 selectedCourse，
+         这里临时换成一个「单轨」假 course，算完立刻还原。 */
+      function crossMergeStatsFor(o) {
+        const c = crossMergeCourse(o);
+        const rows = rowsOfCrossOption(o);
+        if (!c || !rows.length) return null;
+        const saved = selectedCourse;
+        const savedMode = tjaModeActive;
+        try {
+          selectedCourse = {
+            ...c,
+            viewType: 'single',
+            hasBranch: false,
+            branchStats: null,
+            singleRows: [],
+            p1Rows: [],
+            p2Rows: [],
+            hasSingle: false,
+            rows
+          };
+          tjaModeActive = true;
+          return computeCourseStats();
+        } catch (e) {
+          return null;
+        } finally {
+          selectedCourse = saved;
+          tjaModeActive = savedMode;
+        }
+      }
+
+      /* 按双打的方式交错：同一个 groupIndex 里先 A 后 B，渲染出来就是上下两条轨道 */
+      function buildCrossMergeLayouts(hsScale) {
+        const [a, b] = crossMergePair;
+        const storeA = getMergedRowsCached(rowsOfCrossOption(a), hsScale, 'cross_' + crossOptionKey(a));
+        const storeB = getMergedRowsCached(rowsOfCrossOption(b), hsScale, 'cross_' + crossOptionKey(b));
+        const out = [];
+        const maxLines = Math.max(storeA.layouts.length, storeB.layouts.length);
+        let groupIndex = 0;
+        for (let i = 0; i < maxLines; i++) {
+          const g = groupIndex++;
+          if (storeA.layouts[i]) {
+            storeA.layouts[i].branchType = 'P1';
+            storeA.layouts[i].groupIndex = g;
+            out.push(storeA.layouts[i]);
+          }
+          if (storeB.layouts[i]) {
+            storeB.layouts[i].branchType = 'P2';
+            storeB.layouts[i].groupIndex = g;
+            out.push(storeB.layouts[i]);
+          }
+        }
+        return out;
+      }
+
+      function openCrossMergeModal() {
+        const modal = document.getElementById('crossMergeModal');
+        if (!modal) return;
+        modal.style.display = 'flex';
+        renderCrossList();
+      }
+
+      function renderCrossList() {
+        const list = document.getElementById('crossList');
+        const chosen = document.getElementById('crossChosen');
+        if (!list) return;
+        list.innerHTML = '';
+        const chosenKeys = crossMergePair.map(crossOptionKey);
+        crossMergeOptions().forEach(o => {
+          const key = crossOptionKey(o);
+          const idx = chosenKeys.indexOf(key);
+          const btn = document.createElement('button');
+          btn.className = 'btn';
+          btn.style.textAlign = 'left';
+          btn.textContent = (idx === 0 ? '① ' : idx === 1 ? '② ' : '') + o.label;
+          btn.addEventListener('click', () => {
+            const i = crossMergePair.findIndex(p => crossOptionKey(p) === key);
+            if (i >= 0) crossMergePair.splice(i, 1);
+            else if (crossMergePair.length < 2) crossMergePair.push(o);
+            else crossMergePair = [crossMergePair[1], o];
+            /* 第一行信息行用的是 selectedCourse 的数据；这里把当前难度
+               同步成「第一行那个难度」，否则选完难度后第一行不会刷新。 */
+            if (crossMergePair.length) {
+              selectedCourse = crossMergeCourse(crossMergePair[0]) || crossMergePair[0].course;
+            }
+            canvasCache.clear();
+            rowMergeCache.clear();
+            updateCourseButtons();
+            render();
+            renderCrossList();
+          });
+          list.appendChild(btn);
+        });
+        if (chosen) {
+          chosen.innerHTML = crossMergePair.length
+            ? '第一行：' + crossMergePair[0].label
+              + (crossMergePair[1] ? '<br>第二行：' + crossMergePair[1].label : '')
+            : '尚未选择';
+        }
+      }
+
+      document.getElementById('btnCrossClear')?.addEventListener('click', () => {
+        crossMergePair = [];
+        canvasCache.clear();
+        rowMergeCache.clear();
+        updateCourseButtons();
+        render();
+        renderCrossList();
+      });
+      document.getElementById('btnCrossClose')?.addEventListener('click', () => {
+        const m = document.getElementById('crossMergeModal');
+        if (m) m.style.display = 'none';
+        /* 关窗后把下拉的选中项还原成当前真正生效的视图 */
+        updateCourseButtons();
+      });
 
       function updateTjaModeUI() {
         rowSpacingItem.style.display = tjaModeActive ? 'none' : 'inline-flex';
@@ -8356,6 +8604,121 @@ function openImagePreview(canvas) {
             }
           }
 
+          /* ---------- 异难度合并显示：第二行信息（第二个难度） ----------
+             歌名行不动，下面依次跟两行信息：第一行是难度①，这里是难度②。
+             这一行和第一行同构：难度面板 → combo → 饼图 → 时长 → 长条时长 → BPM。 */
+          if (isCrossMergeOn()) {
+            const bOpt = crossMergePair[1];
+            const bCourse = crossMergeCourse(bOpt) || bOpt.course;
+            const bStats = crossMergeStatsFor(bOpt);
+            const row2bCY = row2CY + TITLE_CROSS_ROW_GAP;
+            const bCourseVal = (typeof bCourse.courseValue === 'number') ? bCourse.courseValue : null;
+            const bFont = `${TITLE_INFO_FONT_SIZE}px ${titleFont}`;
+
+            /* 三段文字：谱面时长 / 长条时长 / BPM，口径与第一行一致 */
+            const bSegs = [];
+            if (bStats && bStats.duration > 0) {
+              const tt = Math.round(bStats.duration);
+              bSegs.push({
+                text: `${Math.floor(tt / 60)}:${String(tt % 60).padStart(2, '0')}`,
+                font: bFont
+              });
+            }
+            if (bStats && bStats.longDuration > 0) {
+              bSegs.push({
+                text: `${Math.round(bStats.longDuration * 1000)} ms`,
+                font: `bold ${TITLE_LONG_FONT_SIZE}px ${titleFont}`,
+                fill: TITLE_LONG_FILL,
+                base: {
+                  h: TITLE_LONG_FONT_SIZE * TITLE_LONG_BASE_RATIO,
+                  padL: TITLE_LONG_FONT_SIZE * TITLE_LONG_BASE_PADL,
+                  padR: TITLE_LONG_FONT_SIZE * TITLE_LONG_BASE_PADR
+                }
+              });
+            }
+            if (bStats && (bStats.bpmMax > 0 || bStats.bpmMin > 0)) {
+              const lo = Math.round(bStats.bpmMin);
+              const hi = Math.round(bStats.bpmMax);
+              bSegs.push({ text: lo === hi ? `BPM ${lo}` : `BPM ${lo}–${hi}`, font: bFont });
+            }
+            ctx.save();
+            for (const sg of bSegs) {
+              ctx.font = sg.font;
+              const tw = ctx.measureText(sg.text).width;
+              sg.w = sg.base
+                ? tw + sg.base.padL + sg.base.padR + sg.base.h * 2
+                : tw;
+            }
+            ctx.restore();
+
+            /* 这一行的总宽，用来横向居中 */
+            const bComboText = String(Math.max(0, Math.round(bStats ? bStats.combo : 0)));
+            const atlas2 = comboImages.number;
+            const glyphAspect2 = (atlas2 && atlas2.naturalWidth > 0 && atlas2.naturalHeight > 0)
+              ? (atlas2.naturalWidth / COMBO_NUMBER_GLYPHS) / atlas2.naturalHeight : 0.85;
+            const bDigitW = COMBO_DIGIT_H * glyphAspect2;
+            const bDigitRowW = bDigitW + bDigitW * COMBO_DIGIT_ADVANCE * Math.max(0, bComboText.length - 1);
+            const bComboW = Math.max(COMBO_DRUM_W, bDigitRowW);
+            const bPieR = TITLE_PIE_R;
+            const bShowPie = !!(bStats && bPieR > 0);
+            const bPieW = bShowPie ? Math.round(bPieR * 5.6) : 0;
+            const bSegsW = bSegs.reduce((a, sg) => a + TITLE_INFO_GAP + sg.w, 0);
+            const bRowW = (fixedPanelW ? fixedPanelW + TITLE_ROW_GAP : 0)
+              + bComboW
+              + (bShowPie ? TITLE_INFO_GAP + Math.max(bPieW, bPieR * 2) : 0)
+              + bSegsW;
+            let bx = Math.max(TITLE_MIN_MARGIN, (maxW - bRowW) / 2);
+
+            if (fixedPanelW > 0) {
+              paintDifficultyPanel(ctx, bx, row2bCY, bCourseVal, bCourse.level);
+              bx += fixedPanelW + TITLE_ROW_GAP;
+            }
+            paintComboBadge(ctx, bx, row2bCY, bStats ? bStats.combo : 0);
+            bx += bComboW;
+
+            if (bShowPie) {
+              bx += TITLE_INFO_GAP;
+              const used = paintNotePie(ctx, bx + bPieR, row2bCY, bPieR,
+                pieNoteCounts(bStats), titleFont);
+              bx += Math.max(used, bPieW);
+            }
+
+            for (const sg of bSegs) {
+              bx += TITLE_INFO_GAP;
+              if (sg.base) {
+                const bh = sg.base.h;
+                const parts = titleLongParts;
+                const unit = (parts[0] && parts[0].naturalHeight > 0)
+                  ? bh / parts[0].naturalHeight : 1;
+                const w1 = parts[0] ? parts[0].naturalWidth * unit : bh;
+                const w3 = parts[2] ? parts[2].naturalWidth * unit : bh;
+                const bodyX = bx + w1 * TITLE_LONG_HEAD_OVERLAP;
+                const bodyR = bx + sg.w - w3 * TITLE_LONG_TAIL_OVERLAP;
+                const bodyW = Math.max(0, bodyR - bodyX);
+                if (titleLongPartsReady()) {
+                  const [p1, p2, p3] = parts;
+                  const top = row2bCY - bh / 2;
+                  const pat = ctx.createPattern(p2, 'repeat-x');
+                  if (pat && typeof pat.setTransform === 'function' && typeof DOMMatrix === 'function') {
+                    pat.setTransform(new DOMMatrix([unit, 0, 0, unit, bodyX, top]));
+                  }
+                  ctx.drawImage(p3, bx + sg.w - w3, top, w3, bh);
+                  ctx.save();
+                  ctx.fillStyle = pat || p2;
+                  ctx.fillRect(bodyX, top, bodyW, bh);
+                  ctx.restore();
+                  ctx.drawImage(p1, bx, top, w1, bh);
+                }
+                const textX = bodyX + (bodyW - (sg.w - sg.base.padL - sg.base.padR)) / 2
+                  + TITLE_LONG_TEXT_SHIFT * bh;
+                drawOutlinedText(ctx, sg.text, textX, row2bCY, sg.font);
+              } else {
+                drawOutlinedText(ctx, sg.text, bx, row2bCY, sg.font);
+              }
+              bx += sg.w;
+            }
+          }
+
           /* ⑨ 谱面相关网址的二维码：贴在标题栏右上角（边长 TITLE_QR_SIZE），
              顶边从上金线的下沿开始，不盖金线。
              放在信息行之后画，保证它在最上层、不会被棋盘/文字压住。 */
@@ -8470,7 +8833,9 @@ function openImagePreview(canvas) {
           inputValue = '(ooxooxooxooxooox)ox(ooox)ox(oxooox)';
         }
         if (tjaModeActive && selectedCourse) {
-          if (selectedCourse.viewType === 'double') {
+          if (isCrossMergeOn()) {
+            rowLayouts = buildCrossMergeLayouts(hsScale);
+          } else if (selectedCourse.viewType === 'double') {
             rowLayouts = buildDoubleLayouts(hsScale);
           } else if (selectedCourse.hasBranch && branchViewMode !== 'ALL') {
               const sourceRows = selectedCourse.rows.filter(row => row.branch === 'COMMON' || row.branch === branchViewMode);
@@ -8569,7 +8934,7 @@ function openImagePreview(canvas) {
           /* 标题栏高度：TJA 模式下留出标题 + 总连击数面板的空间 */
           const infoH = (tjaModeActive && selectedCourse) ? titleBandHeight(selectedCourse) : 0,
             musicY = infoH;
-          const useGroupIndex = (tjaModeActive && selectedCourse?.hasBranch && selectedCourse?.viewType !== 'double' && branchViewMode === 'ALL') || (tjaModeActive && selectedCourse?.viewType === 'double' && (doubleViewMode === 'DOUBLE' || doubleViewMode === 'ALL'));
+          const useGroupIndex = isCrossMergeOn() || (tjaModeActive && selectedCourse?.hasBranch && selectedCourse?.viewType !== 'double' && branchViewMode === 'ALL') || (tjaModeActive && selectedCourse?.viewType === 'double' && (doubleViewMode === 'DOUBLE' || doubleViewMode === 'ALL'));
           let totalExtraGap = 0;
           for (let i = 0; i < rowLayouts.length - 1; i++) {
             if (useGroupIndex) {
@@ -10277,14 +10642,40 @@ function openImagePreview(canvas) {
       }
       viewSelect.addEventListener('click', () => {
         /* click 里此时 value 已是新选中的项 */
-        if (viewSelect.value === '__reorder__') openReorderFromViewSelect();
+        if (viewSelect.value === '__reorder__') { openReorderFromViewSelect(); return; }
+        /* 「异难度合并显示」用 click 处理：普通谱面的下拉里只有这一项，
+           它天然就是选中项，再点一次不会触发 change（值没变）。
+           所以必须在这里也接住，否则会表现为「点了没反应」。 */
+        if (viewSelect.value === 'x:cross') {
+          updateCourseButtons();
+          openCrossMergeModal();
+        }
       });
 
       viewSelect.addEventListener('change', () => {
         const v = viewSelect.value || '';
         if (v === '__reorder__') { openReorderFromViewSelect(); return; }
+        /* 异难度合并显示：打开弹窗选两个难度，不直接切视图状态 */
+        if (v === 'x:cross') {
+          updateCourseButtons();
+          openCrossMergeModal();
+          return;
+        }
+        /* 「普通谱面」占位项：退出异难度合并，回到常规视图 */
+        if (v === 'x:none') {
+          if (crossMergePair.length) {
+            crossMergePair = [];
+            canvasCache.clear();
+            rowMergeCache.clear();
+            updateCourseButtons();
+            render();
+          }
+          return;
+        }
         /* 非 'x:模式' 形式的值不是有效视图 */
         if (v.charAt(1) !== ':') { updateCourseButtons(); render(); return; }
+        /* 选了别的视图 → 退出异难度合并 */
+        if (crossMergePair.length) crossMergePair = [];
         showLoading();
         const mode = v.slice(2);
         if (v.charAt(0) === 'b') branchViewMode = mode;
@@ -11069,7 +11460,7 @@ function openImagePreview(canvas) {
         const maxFirstX = Math.max(...rowCanvases.map(r => r.firstX));
         const infoH = (tjaModeActive && selectedCourse) ? titleBandHeight(selectedCourse) : 0;
         const musicY = infoH;
-        const useGroupIndex = (tjaModeActive && selectedCourse?.hasBranch && selectedCourse?.viewType !== 'double' && branchViewMode === 'ALL') || (tjaModeActive && selectedCourse?.viewType === 'double' && (doubleViewMode === 'DOUBLE' || doubleViewMode === 'ALL'));
+        const useGroupIndex = isCrossMergeOn() || (tjaModeActive && selectedCourse?.hasBranch && selectedCourse?.viewType !== 'double' && branchViewMode === 'ALL') || (tjaModeActive && selectedCourse?.viewType === 'double' && (doubleViewMode === 'DOUBLE' || doubleViewMode === 'ALL'));
         const rowH = getRowHeight(showTrack);
         let totalY = musicY;
         for (let i = 0; i < currentRowLayouts.length; i++) {
