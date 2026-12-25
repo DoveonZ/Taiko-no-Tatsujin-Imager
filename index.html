@@ -1410,6 +1410,278 @@
         height: auto;
       }
     }
+    /* ============================================================
+       [CSS-06] 页面六：段位图生成（编辑器 / 预览）
+       ============================================================ */
+    #daniPage {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        'header'
+        'dani';
+    }
+    #daniPage .dani-workbench {
+      grid-area: dani;
+      display: grid;
+      grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .dani-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .dani-panel {
+      background: #f8f5f0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+    }
+    .dani-panel h3 {
+      margin-bottom: 10px;
+      font-size: 0.95rem;
+    }
+    .dani-fields {
+      display: grid;
+      gap: 10px;
+    }
+    .dani-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .dani-field > span {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .dani-field input {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      background: var(--input-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 0.86rem;
+      outline: none;
+    }
+    .dani-field input:focus,
+    .dani-row-card input:focus,
+    .dani-row-card select:focus {
+      border-color: var(--accent);
+    }
+    .dani-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .dani-toolbar .btn {
+      height: 36px;
+      padding: 0 12px;
+      font-size: 0.82rem;
+    }
+    .dani-tip {
+      margin-top: 8px;
+      font-size: 0.74rem;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+    .dani-tip-bottom {
+      margin-top: 0;
+    }
+    .dani-row-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dani-empty {
+      padding: 22px 14px;
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: #fdfaf6;
+    }
+    .dani-row-card {
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-left: 6px solid var(--row-color, #4aaaba);
+      border-radius: 10px;
+      background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dani-row-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dani-row-no {
+      flex: 0 0 auto;
+      min-width: 18px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+    .dani-row-title {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .dani-row-color {
+      flex: 0 0 86px;
+      width: 86px;
+    }
+    .dani-row-card input,
+    .dani-row-card select {
+      min-width: 0;
+      height: 32px;
+      padding: 0 4px;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      background: var(--input-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      outline: none;
+    }
+    .dani-row-card input::placeholder {
+      color: #b3a898;
+    }
+    .dani-row-actions {
+      flex: 0 0 auto;
+      display: flex;
+      gap: 3px;
+    }
+    .dani-icon-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      background: #f8f5f0;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 0.78rem;
+      line-height: 1;
+    }
+    .dani-icon-btn:hover {
+      background: #f0ebe0;
+      color: var(--text);
+    }
+    .dani-icon-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+      background: #f8f5f0;
+    }
+    .dani-songs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .dani-song {
+      min-width: 0;
+      padding: 7px 6px 6px;
+      border: 1px solid #eadfd2;
+      border-top: 5px solid var(--song-color, #49d5eb);
+      border-radius: 7px;
+      background: #fbf8f3;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .dani-song-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+    }
+    .dani-song input,
+    .dani-song select {
+      width: 100%;
+    }
+    .dani-song-meta {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+      gap: 5px;
+    }
+    .dani-preview-panel {
+      align-self: start;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #2e2a24;
+      border-radius: 14px;
+      background: var(--preview-bg);
+      color: var(--preview-text);
+      box-shadow: var(--shadow);
+    }
+    .dani-preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 10px;
+      font-size: 0.8rem;
+    }
+    .dani-preview-toolbar strong {
+      font-size: 0.85rem;
+    }
+    .dani-preview-toolbar .btn {
+      height: 32px;
+      padding: 0 12px;
+      margin-left: auto;
+      font-size: 0.78rem;
+    }
+    .dani-preview-scroll {
+      flex: 1 1 auto;
+      min-height: 120px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #0c0c0c;
+    }
+    #daniCanvas {
+      display: block;
+      /* 横向永远填满预览框；行多时让预览框随图片向下拉长，整页滚动。 */
+      width: 100%;
+      height: auto;
+      margin: 0 auto;
+      border-radius: 4px;
+      background: #e7e7e7;
+    }
+    .dani-preview-status {
+      min-height: 1.1em;
+      font-size: 0.72rem;
+      color: #a99b89;
+    }
+    @media (max-width: 900px) {
+      #daniPage .dani-workbench {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 560px) {
+      .dani-songs {
+        grid-template-columns: 1fr;
+      }
+      .dani-row-color {
+        flex-basis: 78px;
+        width: 78px;
+      }
+      .dani-preview-toolbar .btn {
+        margin-left: auto;
+      }
+    }
   </style>
 </head>
 
@@ -1422,14 +1694,15 @@
 
   <!-- 侧边栏 -->
   <div id="sidebar" class="sidebar">
-    <!-- 五个页面，序号 1~5：地址栏 #1..#5（或 ?page=N）可直接进入。
+    <!-- 六个页面，序号 1~6：地址栏 #1..#6（或 ?page=N）可直接进入。
          1 = ox 模式（谱面图生成），2 = tja 模式，两者共用 #appContainer，
-         靠 tjaModeActive 切换显示哪一套 UI。 -->
+         靠 tjaModeActive 切换显示哪一套 UI；6 = 自制段位图。 -->
     <button class="sidebar-menu-btn active" data-page="1">1 谱面图生成</button>
     <button class="sidebar-menu-btn" data-page="2">2 tja-tools</button>
     <button class="sidebar-menu-btn" data-page="3">3 练习谱生成</button>
     <button class="sidebar-menu-btn" data-page="4">4 歌曲名牌</button>
     <button class="sidebar-menu-btn" data-page="5">5 Note皮肤生成</button>
+    <button class="sidebar-menu-btn" data-page="6">6 段位图生成</button>
     <a href="https://taiko.donders.work/" target="_blank" rel="noopener noreferrer" class="sidebar-menu-btn" style="text-decoration:none; display:block;">更多工具</a>
   </div>
   <!-- ============================================================
@@ -1829,6 +2102,55 @@
   </div>
 </div>
   <!-- ============================================================
+       [HTML-07] 页面六：段位图生成（自制历代段位课题图）
+       ============================================================ -->
+  <div class="app-container" id="daniPage" style="display:none;">
+    <div class="app-header">
+      <h1>段位图生成</h1>
+      <p class="subtitle">自制历代段位课题图</p>
+    </div>
+    <div class="dani-workbench">
+      <section class="dani-editor" aria-label="段位图编辑">
+        <div class="dani-panel">
+          <h3>画面设置</h3>
+          <div class="dani-fields">
+            <label class="dani-field">
+              <span>主标题</span>
+              <input type="text" id="daniTitleInput" maxlength="80" value="段位道场虹2026版课题曲"
+                placeholder="段位道场虹2026版课题曲" autocomplete="off" />
+            </label>
+          </div>
+          <div class="dani-toolbar">
+            <button class="btn btn-primary" id="daniAddRow" type="button">＋ 新增一行</button>
+            <button class="btn" id="daniReset" type="button">恢复示例</button>
+            <button class="btn" id="daniClear" type="button">清空行</button>
+          </div>
+          <p class="dani-tip">
+            每一行是一个段位：行标题 + 背景色（级 / 蓝段 / 赤段 / 银人 / 达人 / 外传），
+            下面写三首课题曲的标题、难度与分区（分区决定歌曲底色）。
+          </p>
+        </div>
+        <div class="dani-row-list" id="daniRowList">
+          <div class="dani-empty">正在加载编辑器…</div>
+        </div>
+        <p class="dani-tip dani-tip-bottom">
+          修改会自动保存在当前浏览器中；导出的 PNG 宽度为 1512px，高度随行数自动增加。
+        </p>
+      </section>
+
+      <section class="dani-preview-panel" aria-label="段位图预览">
+        <div class="dani-preview-toolbar">
+          <strong>预览</strong>
+          <button class="btn btn-primary" id="daniDownload" type="button">下载 PNG</button>
+        </div>
+        <div class="dani-preview-scroll" id="daniPreviewScroll">
+          <canvas id="daniCanvas" width="1512" height="486" aria-label="段位图预览"></canvas>
+        </div>
+        <p class="dani-preview-status" id="daniStatus">素材加载中…</p>
+      </section>
+    </div>
+  </div>
+  <!-- ============================================================
        [HTML-06] 弹窗：字符映射编辑 + 官方映射查看
        ============================================================ -->
   <div id="mapModal">
@@ -2169,6 +2491,7 @@
       const sidebarBtns = document.querySelectorAll('.sidebar-menu-btn');
       const taikoPage = document.getElementById('appContainer');      // 谱面页面
       const nameplatePage = document.getElementById('nameplateContainer'); // 名牌页面
+      const daniPage = document.getElementById('daniPage');           // 段位图页面
       const rowSpacingInput = document.getElementById('rowSpacingInput');
       const rowSpacingItem = document.getElementById('rowSpacingItem');
       /* 难度下拉里的「去除当前难度」选项调用它 —— 语义就是字面意思：
@@ -12526,11 +12849,11 @@ function openImagePreview(canvas) {
           updateExerciseFinalPreview();
       });
       // 页面切换
-      /* ==================== [JS-22] 页面路由（1~5） ====================
-         五个页面，地址栏 #1..#5（或 ?page=N）可直接进入：
+      /* ==================== [JS-22] 页面路由（1~6） ====================
+         六个页面，地址栏 #1..#6（或 ?page=N）可直接进入：
            1 谱面图生成（ox 模式）   2 tja-tools（tja 模式）
            3 练习谱生成              4 歌曲名牌（含 Combo 徽章）
-           5 Note皮肤生成
+           5 Note皮肤生成            6 段位图生成
          1 和 2 共用 #appContainer，靠 tjaModeActive 决定显示哪一套 UI，
          所以「页面即模式」，不再需要单独的切换按钮。 */
       const PAGE_MAP = {
@@ -12538,7 +12861,8 @@ function openImagePreview(canvas) {
         '2': { el: taikoPage, title: 'tja-tools' },
         '3': { el: exercisePage, title: '练习谱生成' },
         '4': { el: nameplatePage, title: '歌曲名牌' },
-        '5': { el: noteSkinPage, title: 'Note皮肤生成' }
+        '5': { el: noteSkinPage, title: 'Note皮肤生成' },
+        '6': { el: daniPage, title: '段位图生成' }
       };
       let currentPageId = '1';
       /* 第 4 页「等名牌图片就绪」的轮询句柄（模块级，避免重复挂定时器） */
@@ -12626,7 +12950,7 @@ function openImagePreview(canvas) {
           tjaContentEdited = false;
           updateTjaModeUI();
         }
-        [taikoPage, exercisePage, nameplatePage, noteSkinPage].forEach(p => {
+        [taikoPage, exercisePage, nameplatePage, noteSkinPage, daniPage].forEach(p => {
           if (p) p.style.display = (p === conf.el) ? '' : 'none';
         });
         document.title = conf.title + ' - 太鼓之达人图像生成器';
@@ -12662,6 +12986,12 @@ function openImagePreview(canvas) {
         if (id === '5') {
           noteSkinVersionModal.style.display = 'none';
           ensureNoteSkinGrid();
+        }
+        /* 第 6 页（段位图生成）的编辑器在页面末尾的独立脚本里初始化。
+           初始化完成前 window.renderDaniPage 还不存在，此时跳过即可；
+           该脚本会在自己加载完成后主动补画一次。 */
+        if (id === '6' && typeof window.renderDaniPage === 'function') {
+          window.renderDaniPage();
         }
         sidebar.classList.remove('open');
         render();
@@ -13439,6 +13769,743 @@ if (miniBadgeComboInput) {
       currentPageId = pageIdFromLocation();
 
     })();
+  </script>
+  <!-- ============================================================
+       [JS-24] 页面六：段位图生成
+       独立作用域：这里只读写自己的编辑器/画布，不碰谱面那套状态。
+       画布按原 /段位 图的结构复刻：1512 宽、441 页眉、每行 140、
+       行内 120 高，左侧段位名 + 右侧三首课题曲。
+       ============================================================ -->
+  <script>
+  (() => {
+    'use strict';
+
+    const DANI_CANVAS_WIDTH = 1512;
+    const DANI_HEADER_HEIGHT = 441;
+    const DANI_ROW_HEIGHT = 140;
+    /* 原版底部留给署名的 45px；去掉署名文字后仍保留这段留白。 */
+    const DANI_BOTTOM_MARGIN = 45;
+    const DANI_ROW_TOP = 457;
+    /* DFPKanTeiRyu 的 hhea ascent / em：原绘图器用同一比例把 y 当行顶。 */
+    const DANI_FONT_ASCENT_RATIO = 0.859375;
+    const DANI_BG = '#e7e7e7';
+    const DANI_FONT_STACK = '"DFPKanteiryu", "KaiTi", "STKaiti", serif';
+    const DANI_STORAGE_KEY = 'taikoImager.daniEditor.v1';
+    const DANI_MAX_ROWS = 60;
+
+    const DANI_ROW_COLORS = {
+      kyu: { label: '级', color: '#ffcf75' },
+      blue: { label: '蓝段', color: '#4aaaba' },
+      red: { label: '赤段', color: '#f55336' },
+      silver: { label: '银人', color: '#ced6de' },
+      master: { label: '达人', color: '#ffd700' },
+      gaiden: { label: '外传', color: '#5DB68C' }
+    };
+
+    /* 分区 → 歌曲底色。颜色沿用原 /段位 绘图器的 GENRE_COLOUR 表；
+       “J-POP/ポップス”“ポップス”在原表里同色，这里合并为一项。 */
+    const DANI_GENRES = {
+      jpop: { label: 'J-POP', color: '#49d5eb' },
+      anime: { label: '动漫', color: '#fe90d2' },
+      minyo: { label: '童谣', color: '#0acc2a' },
+      variety: { label: '综合', color: '#0acc2a' },
+      namco: { label: '南梦宫', color: '#ff7028' },
+      classic: { label: '古典', color: '#ded523' },
+      game: { label: '游戏', color: '#cc8aeb' },
+      vocaloid: { label: '博歌乐', color: '#cbcfde' },
+      kids: { label: '儿童', color: '#fdc000' },
+      chinese: { label: '华语流行', color: '#49d5eb' },
+      pop: { label: '流行', color: '#49d5eb' }
+    };
+
+    const DANI_DIFFS = [
+      { key: 'Easy', label: '简单', src: 'img/dani/diff_easy.png' },
+      { key: 'Normal', label: '普通', src: 'img/dani/diff_normal.png' },
+      { key: 'Hard', label: '困难', src: 'img/dani/diff_hard.png' },
+      { key: 'Mania', label: '魔王', src: 'img/dani/diff_mania.png' },
+      { key: 'Ura', label: '里', src: 'img/dani/diff_ura.png' }
+    ];
+    const DANI_DIFF_BY_KEY = Object.fromEntries(DANI_DIFFS.map(item => [item.key, item]));
+
+    const DANI_IMAGE_SOURCES = {
+      header: 'img/dani/DaniPicHead.png',
+      slot: 'img/dani/songSlot.png',
+      Easy: 'img/dani/diff_easy.png',
+      Normal: 'img/dani/diff_normal.png',
+      Hard: 'img/dani/diff_hard.png',
+      Mania: 'img/dani/diff_mania.png',
+      Ura: 'img/dani/diff_ura.png'
+    };
+
+    /* 默认示例使用 DaniData_CN.json 的「虹2026」全部 19 个段位；
+       曲名优先取 title_cn，分区映射到本页的配色键。 */
+    const DANI_EXAMPLE_ROWS = [
+      ["五級", "kyu", [
+        ["爱♡SCREAM!", "Normal", "anime"],
+        ["Daddy's Style -今夜はダディダディ-", "Normal", "pop"],
+        ["カーマイン", "Normal", "anime"]
+      ]],
+      ["四級", "kyu", [
+        ["Bad Apple!! feat.nomico", "Normal", "variety"],
+        ["NEW KAWAII", "Normal", "pop"],
+        ["Tetoris", "Normal", "pop"]
+      ]],
+      ["三級", "kyu", [
+        ["倍倍FIGHT!", "Hard", "pop"],
+        ["Shining Star", "Hard", "pop"],
+        ["IRIS OUT", "Hard", "anime"]
+      ]],
+      ["二級", "kyu", [
+        ["Tokyo Shandy Rendezvous", "Hard", "pop"],
+        ["夢と希望", "Hard", "game"],
+        ["埼玉2000", "Hard", "namco"]
+      ]],
+      ["一級", "kyu", [
+        ["でぃんぴーでぃんぱー！", "Hard", "namco"],
+        ["脑浆炸裂GIRL", "Hard", "vocaloid"],
+        ["最终鬼畜妹Frandre・S", "Hard", "variety"]
+      ]],
+      ["初段", "blue", [
+        ["Natsumatsuri", "Mania", "jpop"],
+        ["HAPPY SYNTHESIZER", "Mania", "vocaloid"],
+        ["怪兽", "Mania", "pop"]
+      ]],
+      ["二段", "blue", [
+        ["Mesmerizer", "Mania", "vocaloid"],
+        ["only my railgun", "Mania", "anime"],
+        ["卡门第一组曲 斗牛士之歌", "Mania", "classic"]
+      ]],
+      ["三段", "blue", [
+        ["Hello, Worldooon!!", "Mania", "namco"],
+        ["SHIRONEKO CARAMEL MUGEN NO WATAAME", "Mania", "namco"],
+        ["Re:Play!!", "Mania", "namco"]
+      ]],
+      ["四段", "blue", [
+        ["Angel Dream", "Mania", "namco"],
+        ["利敦瓦纳的黄昏", "Mania", "namco"],
+        ["RUMBLE乱舞", "Ura", "namco"]
+      ]],
+      ["五段", "blue", [
+        ["Ka.Ma.Se", "Mania", "namco"],
+        ["我是合成器", "Mania", "namco"],
+        ["Oshama Scramble!", "Mania", "game"]
+      ]],
+      ["六段", "red", [
+        ["时空厅搜查2课", "Mania", "namco"],
+        ["MATSURI D/A", "Mania", "namco"],
+        ["Bubbly Revolution -Bang Bang Bubble-", "Ura", "pop"]
+      ]],
+      ["七段", "red", [
+        ["Lost one的恸哭", "Mania", "vocaloid"],
+        ["Sports DigesDON", "Ura", "namco"],
+        ["AtoZ,I leave toZ", "Mania", "game"]
+      ]],
+      ["八段", "red", [
+        ["TSUN-DERE Café E YOKOSO☆", "Mania", "namco"],
+        ["MINNA NO KAKIGOORI", "Mania", "namco"],
+        ["SORA-VIII ネビュラトレイル", "Mania", "namco"]
+      ]],
+      ["九段", "red", [
+        ["暗黑魔法少女", "Mania", "namco"],
+        ["白云彼方的大地之风", "Mania", "namco"],
+        ["禁食2000", "Mania", "namco"]
+      ]],
+      ["十段", "red", [
+        ["小步舞曲", "Mania", "classic"],
+        ["鈍響ライクリフド", "Mania", "namco"],
+        ["活声ライクリフド", "Mania", "namco"]
+      ]],
+      ["玄人", "silver", [
+        ["IOSYS Autumn Voracious Festival 2024", "Mania", "namco"],
+        ["Doom Noiz", "Mania", "game"],
+        ["resume:story", "Ura", "namco"]
+      ]],
+      ["名人", "silver", [
+        ["ウルトラマンX", "Ura", "anime"],
+        ["Taiko Drum Monster", "Mania", "namco"],
+        ["HYPERNOVA", "Ura", "namco"]
+      ]],
+      ["超人", "silver", [
+        ["KOKODOKO? 或许是DOKKA岛呢!", "Ura", "namco"],
+        ["畅游云间", "Mania", "namco"],
+        ["Vrykolakas", "Ura", "namco"]
+      ]],
+      ["達人", "master", [
+        ["Nivalis＊Anima", "Ura", "namco"],
+        ["魔宵月", "Ura", "namco"],
+        ["銀の黎明か、黒の晶華か。", "Ura", "namco"]
+      ]]
+    ];
+    const DANI_EXAMPLE_STATE = {
+      title: '段位道场虹2026版课题曲',
+      rows: DANI_EXAMPLE_ROWS.map(([rowTitle, color, songList]) => ({
+        title: rowTitle,
+        color,
+        songs: songList.map(([songTitle, diff, genre]) => ({ title: songTitle, diff, genre }))
+      }))
+    };
+
+    const daniEls = {
+      page: document.getElementById('daniPage'),
+      rowList: document.getElementById('daniRowList'),
+      titleInput: document.getElementById('daniTitleInput'),
+      addRow: document.getElementById('daniAddRow'),
+      reset: document.getElementById('daniReset'),
+      clear: document.getElementById('daniClear'),
+      download: document.getElementById('daniDownload'),
+      canvas: document.getElementById('daniCanvas'),
+      status: document.getElementById('daniStatus')
+    };
+    if (!daniEls.page || !daniEls.rowList || !daniEls.canvas || !daniEls.titleInput) return;
+
+    const daniImages = {};
+    let daniState = null;
+    let daniImagesReady = false;
+    let daniFontSettled = false;
+    let daniFontOk = false;
+    let daniSaveTimer = null;
+    let daniStorageWarned = false;
+
+    const DANI_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+    function daniEscapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => DANI_ESCAPES[ch]);
+    }
+
+    function daniHasKey(object, key) {
+      return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
+    function daniSafeKey(value, table, fallback) {
+      return daniHasKey(table, value) ? value : fallback;
+    }
+
+    function cloneDaniExample() {
+      return JSON.parse(JSON.stringify(DANI_EXAMPLE_STATE));
+    }
+
+    function normalizeDaniSong(raw) {
+      const song = raw && typeof raw === 'object' ? raw : {};
+      return {
+        title: typeof song.title === 'string' ? song.title.slice(0, 120) : '',
+        diff: daniSafeKey(song.diff, DANI_DIFF_BY_KEY, 'Mania'),
+        genre: daniSafeKey(song.genre, DANI_GENRES, 'namco')
+      };
+    }
+
+    function normalizeDaniRow(raw) {
+      const row = raw && typeof raw === 'object' ? raw : {};
+      const songs = Array.isArray(row.songs) ? row.songs : [];
+      return {
+        title: typeof row.title === 'string' ? row.title.slice(0, 30) : '',
+        color: daniSafeKey(row.color, DANI_ROW_COLORS, 'blue'),
+        songs: [0, 1, 2].map(i => normalizeDaniSong(songs[i]))
+      };
+    }
+
+    function normalizeDaniState(raw) {
+      const fallback = cloneDaniExample();
+      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) return fallback;
+      return {
+        title: typeof raw.title === 'string' ? raw.title.slice(0, 80) : fallback.title,
+        rows: raw.rows.slice(0, DANI_MAX_ROWS).map(normalizeDaniRow)
+      };
+    }
+
+    /* 旧版默认示例（标题“历代”+ 六行）在本地还留着时，自动换成新的虹2026；
+       用户自己改过的内容不满足这些条件，继续保留。 */
+    function isLegacyDaniExample(state) {
+      if (!state || state.title !== '段位道场历代课题曲' || state.rows.length !== 6) return false;
+      const expected = [
+        ['初級', 'kyu', 'Life is SHOW TIME'],
+        ['初段', 'blue', 'Shining Star'],
+        ['六段', 'red', 'Libra Express runs at night'],
+        ['玄人', 'silver', '超绝技巧系少女'],
+        ['達人', 'master', '可笑可啸2000'],
+        ['大将', 'gaiden', 'Taiko Time']
+      ];
+      return expected.every((item, index) => {
+        const row = state.rows[index];
+        return row.title === item[0] && row.color === item[1] &&
+          row.songs.length === 3 && row.songs[0].title === item[2];
+      });
+    }
+
+    function loadDaniState() {
+      try {
+        const text = window.localStorage.getItem(DANI_STORAGE_KEY);
+        if (text) {
+          const restored = normalizeDaniState(JSON.parse(text));
+          return isLegacyDaniExample(restored) ? cloneDaniExample() : restored;
+        }
+      } catch (error) {
+        console.warn('[段位图] 读取本机保存失败', error);
+      }
+      return cloneDaniExample();
+    }
+
+    function saveDaniStateNow() {
+      if (!daniState) return;
+      try {
+        window.localStorage.setItem(DANI_STORAGE_KEY, JSON.stringify(daniState));
+      } catch (error) {
+        if (!daniStorageWarned) {
+          daniStorageWarned = true;
+          console.warn('[段位图] 保存到本机失败，刷新后可能无法保留', error);
+        }
+      }
+    }
+
+    function scheduleSaveDaniState() {
+      if (daniSaveTimer) clearTimeout(daniSaveTimer);
+      daniSaveTimer = setTimeout(() => {
+        daniSaveTimer = null;
+        saveDaniStateNow();
+      }, 160);
+    }
+
+    function buildDaniOptions(table, selected) {
+      return Object.keys(table).map(key => {
+        const item = table[key];
+        return '<option value="' + key + '"' + (key === selected ? ' selected' : '') + '>' +
+          daniEscapeHtml(item.label) + '</option>';
+      }).join('');
+    }
+
+    function buildDaniDiffOptions(selected) {
+      return DANI_DIFFS.map(item =>
+        '<option value="' + item.key + '"' + (item.key === selected ? ' selected' : '') + '>' +
+        daniEscapeHtml(item.label) + '</option>'
+      ).join('');
+    }
+
+    function renderDaniEditor() {
+      if (!daniState.rows.length) {
+        daniEls.rowList.innerHTML = '<div class="dani-empty">还没有行。点击上方「＋ 新增一行」开始制作自己的段位图。</div>';
+        return;
+      }
+      daniEls.rowList.innerHTML = daniState.rows.map((row, rowIndex) => {
+        const rowColor = (DANI_ROW_COLORS[row.color] || DANI_ROW_COLORS.blue).color;
+        const songs = row.songs.map((song, songIndex) => {
+          const genre = DANI_GENRES[song.genre] || DANI_GENRES.namco;
+          return '' +
+            '<div class="dani-song" data-song="' + songIndex + '" style="--song-color:' + genre.color + '">' +
+              '<div class="dani-song-label">歌曲 ' + (songIndex + 1) + '</div>' +
+              '<input type="text" class="dani-song-title" data-field="title" value="' + daniEscapeHtml(song.title) +
+                '" maxlength="120" placeholder="曲名" autocomplete="off" />' +
+              '<div class="dani-song-meta">' +
+                '<select data-field="diff" aria-label="难度">' + buildDaniDiffOptions(song.diff) + '</select>' +
+                '<select data-field="genre" aria-label="分区">' + buildDaniOptions(DANI_GENRES, song.genre) + '</select>' +
+              '</div>' +
+            '</div>';
+        }).join('');
+        return '' +
+          '<div class="dani-row-card" data-row="' + rowIndex + '" style="--row-color:' + rowColor + '">' +
+            '<div class="dani-row-head">' +
+              '<span class="dani-row-no">' + String(rowIndex + 1).padStart(2, '0') + '</span>' +
+              '<input type="text" class="dani-row-title" data-field="rowTitle" value="' + daniEscapeHtml(row.title) +
+                '" maxlength="30" placeholder="段位名，如 初段" autocomplete="off" />' +
+              '<select class="dani-row-color" data-field="rowColor" aria-label="行背景色">' +
+                buildDaniOptions(DANI_ROW_COLORS, row.color) +
+              '</select>' +
+              '<div class="dani-row-actions">' +
+                '<button type="button" class="dani-icon-btn" data-action="up" title="上移"' +
+                  (rowIndex === 0 ? ' disabled' : '') + '>↑</button>' +
+                '<button type="button" class="dani-icon-btn" data-action="down" title="下移"' +
+                  (rowIndex === daniState.rows.length - 1 ? ' disabled' : '') + '>↓</button>' +
+                '<button type="button" class="dani-icon-btn" data-action="del" title="删除这一行">✕</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="dani-songs">' + songs + '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    function newDaniSong() {
+      return { title: '', diff: 'Mania', genre: 'namco' };
+    }
+
+    function measureDaniText(ctx, text, size, strokeWidth) {
+      ctx.font = size + 'px ' + DANI_FONT_STACK;
+      return ctx.measureText(String(text == null ? '' : text)).width + strokeWidth * 2;
+    }
+
+    function drawDaniTextTop(ctx, text, x, top, size, fill, stroke, strokeWidth) {
+      const value = String(text == null ? '' : text);
+      if (!value) return;
+      ctx.save();
+      ctx.font = size + 'px ' + DANI_FONT_STACK;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      const baseline = top + size * DANI_FONT_ASCENT_RATIO;
+      if (stroke && strokeWidth > 0) {
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = strokeWidth * 2;
+        ctx.strokeStyle = stroke;
+        ctx.strokeText(value, x, baseline);
+      }
+      ctx.fillStyle = fill;
+      ctx.fillText(value, x, baseline);
+      ctx.restore();
+    }
+
+    function drawDaniTextScaled(ctx, text, x, top, size, targetWidth, measuredWidth, fill, stroke, strokeWidth) {
+      if (!(measuredWidth > 0)) return;
+      ctx.save();
+      ctx.translate(x, top);
+      ctx.scale(targetWidth / measuredWidth, 1);
+      drawDaniTextTop(ctx, text, 5, 5, size, fill, stroke, strokeWidth);
+      ctx.restore();
+    }
+
+    function drawDaniFallbackHeader(ctx) {
+      const gradient = ctx.createLinearGradient(0, 0, 0, DANI_HEADER_HEIGHT);
+      gradient.addColorStop(0, '#123c73');
+      gradient.addColorStop(0.55, '#2e86d1');
+      gradient.addColorStop(1, '#0f2a52');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, DANI_CANVAS_WIDTH, DANI_HEADER_HEIGHT);
+      ctx.fillStyle = 'rgba(255, 226, 130, 0.9)';
+      ctx.fillRect(0, 8, DANI_CANVAS_WIDTH, 4);
+      ctx.fillRect(0, DANI_HEADER_HEIGHT - 12, DANI_CANVAS_WIDTH, 4);
+    }
+
+    function drawDaniTitle(ctx) {
+      const title = daniState.title || '';
+      if (!title) return;
+      const size = 75;
+      const strokeWidth = 10;
+      const width = measureDaniText(ctx, title, size, strokeWidth);
+      const maxWidth = 1240;
+      if (width > maxWidth) {
+        /* 标题过长时横向压缩，保持原图 75 高、居中位置不变。 */
+        drawDaniTextScaled(
+          ctx, title, 136, 313, size, maxWidth, width, '#ffe682', '#000000', strokeWidth
+        );
+      } else {
+        drawDaniTextTop(
+          ctx, title, Math.round(756 - width / 2), 313, size, '#ffe682', '#000000', strokeWidth
+        );
+      }
+    }
+
+    function drawDaniRow(ctx, row, rowIndex) {
+      const y = DANI_ROW_TOP + rowIndex * DANI_ROW_HEIGHT;
+
+      if (daniImages.slot) ctx.drawImage(daniImages.slot, 26, y - 4);
+
+      const rowColor = (DANI_ROW_COLORS[row.color] || DANI_ROW_COLORS.blue).color;
+      ctx.fillStyle = rowColor;
+      ctx.fillRect(30, y, 120, 120);
+
+      const rowTitle = row.title || '';
+      const rowWidth = measureDaniText(ctx, rowTitle, 38, 5);
+      if (rowWidth > 110) {
+        drawDaniTextScaled(ctx, rowTitle, 36, y + 36, 38, 110, rowWidth, '#ffffff', '#000000', 5);
+      } else {
+        drawDaniTextTop(
+          ctx, rowTitle, Math.round(30 + 66 - rowWidth / 2), y + 43, 38, '#ffffff', '#000000', 5
+        );
+      }
+
+      let x = 154;
+      row.songs.forEach(song => {
+        const genre = DANI_GENRES[song.genre] || DANI_GENRES.namco;
+        ctx.fillStyle = genre.color;
+        ctx.fillRect(x, y, 440, 120);
+
+        const title = song.title || '';
+        const songWidth = measureDaniText(ctx, title, 38, 5);
+        if (songWidth > 430) {
+          drawDaniTextScaled(ctx, title, x + 5, y + 15, 38, 430, songWidth, '#ffffff', '#000000', 5);
+        } else {
+          drawDaniTextTop(
+            ctx, title, Math.round(x + 225 - songWidth / 2), y + 20, 38, '#ffffff', '#000000', 5
+          );
+        }
+
+        const diff = DANI_DIFF_BY_KEY[song.diff];
+        if (diff && daniImages[diff.key]) {
+          ctx.drawImage(daniImages[diff.key], x + 183, y + 70);
+        }
+
+        x += 444;
+      });
+    }
+
+    function updateDaniStatus() {
+      if (!daniEls.status) return;
+      if (!daniImagesReady) {
+        daniEls.status.textContent = '素材加载中…';
+        return;
+      }
+      if (!daniFontSettled) {
+        daniEls.status.textContent = '素材已加载，等待堪亭流字体…';
+        return;
+      }
+      const missing = Object.keys(DANI_IMAGE_SOURCES).filter(key => !daniImages[key]);
+      if (missing.length) {
+        daniEls.status.textContent = '部分素材缺失：' + missing.join('、') + '（对应内容会留空）';
+        return;
+      }
+      const height = DANI_HEADER_HEIGHT + daniState.rows.length * DANI_ROW_HEIGHT + DANI_BOTTOM_MARGIN;
+      daniEls.status.textContent =
+        (daniFontOk ? '' : '堪亭流未加载，已回退系统字体 · ') +
+        daniState.rows.length + ' 行 · ' + DANI_CANVAS_WIDTH + '×' + height + 'px · 修改自动保存';
+    }
+
+    function renderDani() {
+      if (!daniState || !daniImagesReady) {
+        updateDaniStatus();
+        return;
+      }
+
+      const rows = daniState.rows;
+      const height = DANI_HEADER_HEIGHT + rows.length * DANI_ROW_HEIGHT + DANI_BOTTOM_MARGIN;
+      if (daniEls.canvas.width !== DANI_CANVAS_WIDTH) daniEls.canvas.width = DANI_CANVAS_WIDTH;
+      if (daniEls.canvas.height !== height) daniEls.canvas.height = height;
+
+      const ctx = daniEls.canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.fillStyle = DANI_BG;
+      ctx.fillRect(0, 0, DANI_CANVAS_WIDTH, height);
+
+      if (daniImages.header) {
+        ctx.drawImage(daniImages.header, 0, 0, DANI_CANVAS_WIDTH, DANI_HEADER_HEIGHT);
+      } else {
+        drawDaniFallbackHeader(ctx);
+      }
+
+      drawDaniTitle(ctx);
+      rows.forEach((row, rowIndex) => drawDaniRow(ctx, row, rowIndex));
+      ctx.restore();
+
+      updateDaniStatus();
+    }
+
+    function updateDaniField(target) {
+      const field = target && target.dataset ? target.dataset.field : '';
+      if (!field || !daniState) return;
+      const rowCard = target.closest('.dani-row-card');
+      if (!rowCard) return;
+      const row = daniState.rows[Number(rowCard.dataset.row)];
+      if (!row) return;
+
+      if (field === 'rowTitle') {
+        row.title = target.value;
+      } else if (field === 'rowColor') {
+        row.color = daniSafeKey(target.value, DANI_ROW_COLORS, 'blue');
+        rowCard.style.setProperty('--row-color', DANI_ROW_COLORS[row.color].color);
+      } else {
+        const songCard = target.closest('.dani-song');
+        if (!songCard) return;
+        const song = row.songs[Number(songCard.dataset.song)];
+        if (!song) return;
+        if (field === 'title') {
+          song.title = target.value;
+        } else if (field === 'diff') {
+          song.diff = daniSafeKey(target.value, DANI_DIFF_BY_KEY, 'Mania');
+        } else if (field === 'genre') {
+          song.genre = daniSafeKey(target.value, DANI_GENRES, 'namco');
+          songCard.style.setProperty('--song-color', DANI_GENRES[song.genre].color);
+        }
+      }
+
+      renderDani();
+      scheduleSaveDaniState();
+    }
+
+    function addDaniRow() {
+      if (daniState.rows.length >= DANI_MAX_ROWS) {
+        alert('最多 ' + DANI_MAX_ROWS + ' 行。');
+        return;
+      }
+      daniState.rows.push({
+        title: '新段位',
+        color: 'blue',
+        songs: [newDaniSong(), newDaniSong(), newDaniSong()]
+      });
+      renderDaniEditor();
+      renderDani();
+      scheduleSaveDaniState();
+
+      const cards = daniEls.rowList.querySelectorAll('.dani-row-card');
+      const lastCard = cards[cards.length - 1];
+      const lastTitle = lastCard && lastCard.querySelector('[data-field="rowTitle"]');
+      if (lastTitle) {
+        lastTitle.focus();
+        lastTitle.select();
+        lastCard.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function restoreDaniExample() {
+      if (daniState.rows.length && !confirm('恢复为示例内容？当前编辑会被覆盖。')) return;
+      daniState = cloneDaniExample();
+      daniEls.titleInput.value = daniState.title;
+      renderDaniEditor();
+      renderDani();
+      saveDaniStateNow();
+    }
+
+    function clearDaniRows() {
+      if (!daniState.rows.length) return;
+      if (!confirm('清空所有行？')) return;
+      daniState.rows = [];
+      renderDaniEditor();
+      renderDani();
+      saveDaniStateNow();
+    }
+
+    function loadDaniImage(src) {
+      return new Promise(resolve => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => {
+          console.warn('[段位图] 素材加载失败：' + src);
+          resolve(null);
+        };
+        image.src = src;
+      });
+    }
+
+    async function loadDaniImages() {
+      const entries = await Promise.all(Object.keys(DANI_IMAGE_SOURCES).map(async key => {
+        const image = await loadDaniImage(DANI_IMAGE_SOURCES[key]);
+        return [key, image];
+      }));
+      entries.forEach(([key, image]) => { daniImages[key] = image; });
+    }
+
+    async function waitForDaniFont() {
+      if (!('FontFace' in window) || !document.fonts) return false;
+      const checkSpec = '75px "DFPKanteiryu"';
+      const probe = '段位道场课题曲';
+      for (let i = 0; i < 50; i++) {
+        if (document.fonts.check(checkSpec, probe)) return true;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      /* 主页面自己加载过就不用重复；万一它失败，这里再独立加载一次同名字体。 */
+      try {
+        const face = new FontFace('DFPKanteiryu', 'url(Font/Modified-DFPKanteiryu-XB-Fixed.ttf)');
+        await face.load();
+        document.fonts.add(face);
+        return document.fonts.check(checkSpec, probe);
+      } catch (error) {
+        console.warn('[段位图] 堪亭流字体加载失败', error);
+        return false;
+      }
+    }
+
+    function downloadDaniPng() {
+      if (!daniImagesReady || !daniFontSettled) {
+        alert('素材/字体还在加载，请稍候再导出。');
+        return;
+      }
+      const safeTitle = String(daniState.title || '段位图')
+        .replace(/[\\/:*?"<>|]+/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 40) || '段位图';
+      const fileName = '段位图-' + safeTitle + '.png';
+      try {
+        daniEls.canvas.toBlob(blob => {
+          if (!blob) {
+            alert('导出失败：浏览器没有生成 PNG。');
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+        }, 'image/png');
+      } catch (error) {
+        console.error('[段位图] 导出失败', error);
+        alert('导出失败：如果页面是通过 file:// 打开的，请改用本地服务器访问后再试。');
+      }
+    }
+
+    function initDaniEditor() {
+      daniState = loadDaniState();
+      daniEls.titleInput.value = daniState.title;
+      renderDaniEditor();
+
+      daniEls.titleInput.addEventListener('input', () => {
+        daniState.title = daniEls.titleInput.value.slice(0, 80);
+        renderDani();
+        scheduleSaveDaniState();
+      });
+      daniEls.addRow.addEventListener('click', addDaniRow);
+      daniEls.reset.addEventListener('click', restoreDaniExample);
+      daniEls.clear.addEventListener('click', clearDaniRows);
+      daniEls.download.addEventListener('click', downloadDaniPng);
+
+      daniEls.rowList.addEventListener('input', event => {
+        if (event.target && event.target.tagName === 'SELECT') return;
+        updateDaniField(event.target);
+      });
+      daniEls.rowList.addEventListener('change', event => {
+        if (!event.target || event.target.tagName !== 'SELECT') return;
+        updateDaniField(event.target);
+      });
+      daniEls.rowList.addEventListener('click', event => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        const card = button.closest('.dani-row-card');
+        if (!card) return;
+        const rows = daniState.rows;
+        const rowIndex = Number(card.dataset.row);
+        const action = button.dataset.action;
+
+        if (action === 'del') {
+          const name = (rows[rowIndex] && rows[rowIndex].title) || '未命名';
+          if (!confirm('删除第 ' + (rowIndex + 1) + ' 行「' + name + '」？')) return;
+          rows.splice(rowIndex, 1);
+        } else if (action === 'up' && rowIndex > 0) {
+          [rows[rowIndex - 1], rows[rowIndex]] = [rows[rowIndex], rows[rowIndex - 1]];
+        } else if (action === 'down' && rowIndex < rows.length - 1) {
+          [rows[rowIndex + 1], rows[rowIndex]] = [rows[rowIndex], rows[rowIndex + 1]];
+        } else {
+          return;
+        }
+        renderDaniEditor();
+        renderDani();
+        scheduleSaveDaniState();
+      });
+
+      window.renderDaniPage = () => {
+        if (daniEls.page.style.display === 'none') return;
+        renderDani();
+      };
+
+      const imagesPromise = loadDaniImages().then(() => {
+        daniImagesReady = true;
+        renderDani();
+      });
+      const fontPromise = waitForDaniFont().then(ok => {
+        daniFontSettled = true;
+        daniFontOk = ok;
+        renderDani();
+        updateDaniStatus();
+      });
+      /* 两个 promise 自己处理错误，这里只是避免未处理的 rejection 影响控制台。 */
+      imagesPromise.catch(error => console.warn('[段位图] 素材加载异常', error));
+      fontPromise.catch(error => console.warn('[段位图] 字体加载异常', error));
+
+      if (daniEls.page.style.display !== 'none') window.renderDaniPage();
+    }
+
+    initDaniEditor();
+  })();
   </script>
 </body>
 
