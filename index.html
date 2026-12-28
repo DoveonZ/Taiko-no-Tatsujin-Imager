@@ -2288,7 +2288,7 @@
   <!-- ============================================================
        [HTML-08] 页面七：称号生成（TitleMaker）
        来源：https://github.com/VEDA0013391/TitleMaker
-       文案已按校对表本地化；素材在 img/TitleMaker/，字体用本站原有的方正粗圆 / 勘亭流。
+       文案已按校对表本地化；素材在 img/TitleMaker/，字体用本站原有的勘亭流 / 方正粗圆。
        ============================================================ -->
   <div class="app-container layout-ox" id="titlePage" style="display:none;">
     <div class="app-header">
@@ -14213,16 +14213,16 @@ if (miniBadgeComboInput) {
          输入/选项变化即时重绘（没有「生成」按钮）；默认 どんちゃん / 小咚 /
          虹称号 / 五级（边框虹、合格金）。
          素材已复制到 img/TitleMaker/；字体改用本站原有的
-         方正粗圆（FZYuan）+ 勘亭流（DFPKanteiryu）。绘制坐标与原版完全一致。 */
+         勘亭流（DFPKanteiryu）为主 + 方正粗圆（FZYuan）兜底。绘制坐标与原版完全一致。 */
       const TM_CANVAS_WIDTH = 556;
       const TM_CANVAS_HEIGHT = 140;
       const TM_TITLE_MAX_FONT = 25;
       const TM_TITLE_MIN_FONT = 14;
       const TM_TITLE_MAX_WIDTH = 440;
       const TM_PLAYER_NAME_FONT = 25;
-      /* 改用本站原有字体：方正粗圆为主（圆润、中文覆盖全），勘亭流兜底。
+      /* 改用本站原有字体：勘亭流为主（标题风格与名牌一致），方正粗圆兜底补缺字。
          原 TitleMaker 的四个日文/韩文字体缺字严重，已弃用并删除。 */
-      const TM_FONT_STACK = '"FZYuan", "DFPKanteiryu", "Microsoft YaHei", sans-serif';
+      const TM_FONT_STACK = '"DFPKanteiryu", "FZYuan", "Microsoft YaHei", sans-serif';
       const tmCanvas = document.getElementById('tmCanvas');
       const tmCtx = tmCanvas.getContext('2d');
       const tmForm = document.getElementById('tmForm');
