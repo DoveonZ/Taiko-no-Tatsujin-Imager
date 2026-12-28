@@ -1038,6 +1038,16 @@
       max-width: 556px;
       height: auto;
     }
+    .tm-status {
+      min-height: 1.2em;
+      margin-top: -6px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+    .tm-status.error {
+      color: #b0492f;
+    }
     .tm-form {
       display: flex;
       flex-direction: column;
@@ -2288,16 +2298,17 @@
     <div class="tm-preview">
       <canvas id="tmCanvas" width="556" height="140"></canvas>
     </div>
+    <div id="tmStatus" class="tm-status" role="status" aria-live="polite"></div>
 
     <form id="tmForm" class="tm-form">
       <div class="tm-row">
         <div class="tm-field">
           <label for="tmTitle">称号</label>
-          <input type="text" id="tmTitle" maxlength="30" placeholder="请输入称号" />
+          <input type="text" id="tmTitle" maxlength="30" placeholder="请输入称号" value="どんちゃん" />
         </div>
         <div class="tm-field">
           <label for="tmName">玩家名</label>
-          <input type="text" id="tmName" maxlength="10" placeholder="请输入玩家名" />
+          <input type="text" id="tmName" maxlength="10" placeholder="请输入玩家名" value="小咚" />
         </div>
       </div>
 
@@ -2306,10 +2317,10 @@
           <label for="tmType">称号底板</label>
           <select id="tmType">
             <option value="gold">金称号</option>
-            <option value="rainbow">虹称号</option>
+            <option value="rainbow" selected>虹称号</option>
             <option value="purple">紫称号</option>
             <option value="wood">木称号</option>
-            <option value="donderful" selected>全良称号（鬼）</option>
+            <option value="donderful">全良称号（鬼）</option>
             <option value="full">全连称号（鬼）</option>
             <option value="clear">通关称号（鬼）</option>
             <option value="donderful-e">全良称号（里）</option>
@@ -2347,7 +2358,7 @@
           <label for="tmDanLevel">段位</label>
           <select id="tmDanLevel">
             <optgroup label="- 级位 -">
-              <option value="gok">五级</option>
+              <option value="gok" selected>五级</option>
               <option value="yok">四级</option>
               <option value="sak">三级</option>
               <option value="nik">二级</option>
@@ -2393,7 +2404,6 @@
       </div>
 
       <div class="tm-actions">
-        <button class="btn btn-primary" id="tmSubmitButton" type="submit" disabled>生成</button>
         <button class="btn" id="tmDownloadButton" type="button" disabled>下载</button>
       </div>
     </form>
@@ -13386,7 +13396,7 @@ function openImagePreview(canvas) {
           window.renderDaniPage();
         }
         /* 第 7 页（称号生成）：首次进入时加载 TitleMaker 的四个字体。
-           字体加载完之前「生成」按钮保持禁用，避免用回退字体画出不一样的图。 */
+           字体加载完之前先不绘制，避免用回退字体画出不一样的图。 */
         if (id === '7') {
           tmLoadFonts();
         }
@@ -14193,6 +14203,8 @@ if (miniBadgeComboInput) {
          从 https://github.com/VEDA0013391/TitleMaker 搬运并本地化：
          556×140 画布；称号最多 30 字、玩家名最多 10 字；29 种底板；
          可选叠加段位（段位名 + 边框颜色 + 合格颜色）。
+         输入/选项变化即时重绘（没有「生成」按钮）；默认 どんちゃん / 小咚 /
+         虹称号 / 五级（边框虹、合格金）。
          素材已复制到 img/TitleMaker/，字体在 Font/（fot.otf、GW.ttf、
          Korea.otf、EBG.ttf）。绘制坐标与原版完全一致，勿随意改动。 */
       const TM_CANVAS_WIDTH = 556;
@@ -14219,41 +14231,59 @@ if (miniBadgeComboInput) {
       const tmDanLevel = document.getElementById('tmDanLevel');
       const tmFrameColor = document.getElementById('tmFrameColor');
       const tmPassColor = document.getElementById('tmPassColor');
-      const tmSubmitButton = document.getElementById('tmSubmitButton');
+      const tmStatus = document.getElementById('tmStatus');
       const tmDownloadButton = document.getElementById('tmDownloadButton');
       let tmImageDrawn = false;
       let tmFontsReady = false;
       let tmFontsPromise = null;
+      /* 渲染序号：输入变化可能连续触发多次异步加载（底板 / 段位显示 / 段位图），
+         只有最新一轮的回调允许落到画布上，避免旧图盖掉新图。 */
+      let tmRenderSeq = 0;
+
+      function tmSetStatus(message, isError) {
+        tmStatus.textContent = message || '';
+        tmStatus.classList.toggle('error', !!isError);
+      }
 
       /* 字体加载：进入第 7 页时才加载（tmLoadFonts 由 applyPageLayout 调用，
-         不会拖慢其它页面的首屏）。加载完之前「生成」按钮保持禁用。 */
+         不会拖慢其它页面的首屏）。字体就绪后立刻画一次；已经就绪时再次进入
+         本页也直接重画，保证画布内容始终和表单一致。 */
       function tmLoadFonts() {
-        if (tmFontsReady) return Promise.resolve();
+        if (tmFontsReady) {
+          tmDrawPlate();
+          return Promise.resolve();
+        }
         if (tmFontsPromise) return tmFontsPromise;
+        tmSetStatus('字体加载中，请稍候', false);
         tmFontsPromise = Promise.all(
           TM_FONT_DATAS.map(([name, path]) =>
             new FontFace(name, `url(${path})`).load().then(font => document.fonts.add(font))
           )
         ).then(() => {
           tmFontsReady = true;
-          tmSubmitButton.disabled = false;
+          tmDrawPlate();
         }).catch(err => {
           console.error('称号生成字体加载失败：', err);
+          tmSetStatus('字体加载失败', true);
           tmFontsPromise = null;
         });
         return tmFontsPromise;
       }
 
+      /* 即时刷新：标题/玩家名用 input，下拉选项和段位开关用 change，
+         任何一处变动都立刻重画，不再需要「生成」按钮。 */
+      [tmTitle, tmName].forEach(el => el.addEventListener('input', tmDrawPlate));
+      [tmType, tmDanLevel, tmFrameColor, tmPassColor].forEach(el =>
+        el.addEventListener('change', tmDrawPlate)
+      );
+
       tmDanToggle.addEventListener('change', () => {
         tmDanOptions.style.display = tmDanToggle.checked ? '' : 'none';
+        tmDrawPlate();
       });
 
       tmForm.addEventListener('submit', e => {
         e.preventDefault();
-        if (!tmFontsReady) {
-          alert('字体加载中，请稍候');
-          return;
-        }
         tmDrawPlate();
       });
 
@@ -14263,25 +14293,41 @@ if (miniBadgeComboInput) {
         return TM_FONT_DATAS.map(([name]) => `'${name}'`).join(', ');
       }
 
+      /* 即时渲染入口。每次调用都领一个新序号，异步加载回来时序号对不上
+         就丢弃，保证画布最终反映输入框里的最新内容。 */
       function tmDrawPlate() {
+        if (!tmFontsReady) {
+          tmLoadFonts();
+          return;
+        }
+
+        const seq = ++tmRenderSeq;
         const title = tmTitle.value.trim();
         const name = tmName.value.trim();
         const type = tmType.value;
         const showDan = tmDanToggle.checked;
         const isNonePlate = type.startsWith('none-');
 
+        // 必填内容缺失时清空画布并提示，补全后下一次输入会自动重画
         if (!name) {
-          alert('请输入玩家名');
+          tmInvalidatePreview('请输入玩家名');
           return;
         }
         if (!isNonePlate && !title) {
-          alert('请输入称号名');
+          tmInvalidatePreview('请输入称号名');
           return;
         }
+
+        tmSetStatus('', false);
+        // 新图出来前先停用下载，避免下载到上一张旧图
+        tmImageDrawn = false;
+        tmDownloadButton.disabled = true;
 
         const plateImage = new Image();
 
         plateImage.onload = () => {
+          if (seq !== tmRenderSeq) return;
+
           tmCtx.clearRect(0, 0, TM_CANVAS_WIDTH, TM_CANVAS_HEIGHT);
 
           // 底板本体
@@ -14296,20 +14342,22 @@ if (miniBadgeComboInput) {
           // 显示段位时，下半部分用 display_dan 素材再叠一层
           if (showDan) {
             tmDrawDisplayDan(type, () => {
-              tmDrawPlateContents(title, name, true);
-            });
+              tmDrawPlateContents(title, name, true, seq);
+            }, seq);
           } else {
-            tmDrawPlateContents(title, name, false);
+            tmDrawPlateContents(title, name, false, seq);
           }
         };
 
-        plateImage.onerror = () =>
+        plateImage.onerror = () => {
+          if (seq !== tmRenderSeq) return;
           tmHandleError('底板图片加载失败。\n素材仍在寻找中……');
+        };
 
         plateImage.src = `img/TitleMaker/plate/dan/${type}.png`;
       }
 
-      function tmDrawDisplayDan(type, callback) {
+      function tmDrawDisplayDan(type, callback, seq) {
         let fileName = 'default.png';
 
         if (/^clear(?:-e)?$/.test(type)) {
@@ -14327,6 +14375,7 @@ if (miniBadgeComboInput) {
         const displayDanImage = new Image();
 
         displayDanImage.onload = () => {
+          if (seq !== tmRenderSeq) return;
           tmCtx.drawImage(
             displayDanImage,
             0,
@@ -14336,13 +14385,14 @@ if (miniBadgeComboInput) {
         };
 
         displayDanImage.onerror = () => {
+          if (seq !== tmRenderSeq) return;
           tmHandleError(`段位显示素材（${fileName}）加载失败。`);
         };
 
         displayDanImage.src = `img/TitleMaker/plate/display_dan/${fileName}`;
       }
 
-      function tmDrawPlateContents(title, name, showDan) {
+      function tmDrawPlateContents(title, name, showDan, seq) {
         if (title) {
           tmDrawTitle(title);
         }
@@ -14350,7 +14400,7 @@ if (miniBadgeComboInput) {
         tmDrawPlayerName(name, showDan);
 
         if (showDan) {
-          tmDrawDanImage();
+          tmDrawDanImage(seq);
         } else {
           tmEnableDownload();
         }
@@ -14406,7 +14456,7 @@ if (miniBadgeComboInput) {
         tmCtx.fillText(name, x, y);
       }
 
-      function tmDrawDanImage() {
+      function tmDrawDanImage(seq) {
         const danLevel = tmDanLevel.value;
         const frameColor = tmFrameColor.value;
         const passColor = tmPassColor.value;
@@ -14414,6 +14464,7 @@ if (miniBadgeComboInput) {
         const danImage = new Image();
 
         danImage.onload = () => {
+          if (seq !== tmRenderSeq) return;
           const scale = 0.85;
           const w = danImage.width * scale;
           const h = danImage.height * scale;
@@ -14425,8 +14476,10 @@ if (miniBadgeComboInput) {
           tmEnableDownload();
         };
 
-        danImage.onerror = () =>
+        danImage.onerror = () => {
+          if (seq !== tmRenderSeq) return;
           tmHandleError('此段位显示暂无素材。');
+        };
 
         danImage.src =
           `img/TitleMaker/dan-i/${danLevel}-${frameColor}${passColor}.png`;
@@ -14435,15 +14488,24 @@ if (miniBadgeComboInput) {
       function tmEnableDownload() {
         tmImageDrawn = true;
         tmDownloadButton.disabled = false;
+        tmSetStatus('', false);
       }
 
       function tmHandleError(msg) {
-        alert(msg);
+        tmSetStatus(msg, true);
 
         tmImageDrawn = false;
         tmDownloadButton.disabled = true;
 
         tmCtx.clearRect(0, 0, TM_CANVAS_WIDTH, TM_CANVAS_HEIGHT);
+      }
+
+      function tmInvalidatePreview(message) {
+        tmRenderSeq++;   // 作废还在路上的异步渲染
+        tmImageDrawn = false;
+        tmDownloadButton.disabled = true;
+        tmCtx.clearRect(0, 0, TM_CANVAS_WIDTH, TM_CANVAS_HEIGHT);
+        tmSetStatus(message || '', !!message);
       }
 
       function tmHandleDownload() {
