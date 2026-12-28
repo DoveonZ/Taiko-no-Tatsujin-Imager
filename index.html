@@ -210,6 +210,13 @@
       font-size: 0.95rem;
       color: var(--text-secondary);
     }
+    .subtitle a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .subtitle a:hover {
+      text-decoration: underline;
+    }
 
     /* ============================================================
        [CSS-03] 预览区：暗色容器 / 勾选项 / 单行卡片 / 画布
@@ -904,8 +911,10 @@
     /* 歌曲名牌预览区 */
     .music-nameplate-preview {
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
+      gap: 10px;
       background: var(--preview-bg);
       border: 2px dashed var(--preview-border);
       border-radius: var(--radius);
@@ -2170,6 +2179,7 @@
     <!-- 第一行：歌曲名牌预览 -->
     <div class="music-nameplate-preview" id="nameplatePreview">
       <canvas id="nameplateCanvas"></canvas>
+      <button class="asset-download-btn" type="button" data-canvas="nameplateCanvas" data-filename="music_nameplate.png">下载</button>
     </div>
 
     <!-- 第二行：素材预览窗口（随第四行控件实时更新） -->
@@ -2293,6 +2303,7 @@
   <div class="app-container layout-ox" id="titlePage" style="display:none;">
     <div class="app-header">
       <h1>称号生成器</h1>
+      <p class="subtitle">开发者：<a href="https://x.com/ryo_001339" target="_blank" rel="noopener noreferrer">https://x.com/ryo_001339</a></p>
     </div>
 
     <div class="tm-preview">
@@ -14116,15 +14127,26 @@ document.getElementById('btnDownloadPack').addEventListener('click', async () =>
   }
 });
 
-/* 第二行每张素材小图各自的下载按钮：只导出当前这一张（文件名与图片包内一致） */
+/* 第二行每张素材小图各自的下载按钮：只导出当前这一张（文件名与图片包内一致）。
+   第一行的歌曲名牌也用同一套按钮（data-canvas="nameplateCanvas"）。 */
 document.querySelectorAll('.asset-download-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     const canvas = document.getElementById(btn.dataset.canvas);
     const filename = btn.dataset.filename || 'asset.png';
     if (!canvas) return;
     /* 先按当前控件值刷新一遍，保证下载的是最新状态 */
     renderAssetPreviews();
     renderMiniBadge();
+    if (btn.dataset.canvas === 'nameplateCanvas') {
+      /* 名牌由底图 + 皇冠/评价图标合成：底图没就绪就提示，图标没就绪先等加载完 */
+      const barsReady = nameplateImages.bars.length === 12 &&
+        nameplateImages.bars.every(img => img && img.complete);
+      if (!nameplateLoaded.shadow || !nameplateLoaded.overlay || !barsReady) {
+        alert('名牌素材还在加载，请稍后再试');
+        return;
+      }
+      await loadIconsAndRedraw();
+    }
     if (canvas.dataset.assetState === 'loading') {
       alert('这张小图还在加载，请稍后再试');
       return;
