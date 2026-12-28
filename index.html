@@ -2233,15 +2233,12 @@
           </div>
           <div class="dani-toolbar">
             <button class="btn btn-primary" id="daniAddRow" type="button">＋ 新增一行</button>
+            <button class="btn" id="daniExportText" type="button" title="导出当前配置为 JSON 文本">导出文本</button>
+            <button class="btn" id="daniImportText" type="button" title="从 JSON 文本导入配置">导入文本</button>
             <button class="btn" id="daniReset" type="button">恢复示例</button>
             <button class="btn" id="daniClear" type="button">清空行</button>
+            <input type="file" id="daniImportFile" accept=".json,.txt,application/json,text/plain" style="display:none" />
           </div>
-          <p class="dani-tip">
-            每一行是一个段位：行标题 + 背景色（五级~一级 / 初段~五段 / 六段~十段 / 玄人~超人 / 达人 / 外传）。
-            输入段位名时会自动匹配对应底色（兼容日式汉字与简体/繁体写法），之后仍可手动改成其他底色；
-            拖动行首的 ≡ 可以调整段位顺序，拖动歌曲标签前的 ≡ 可以调整同一行三首曲目的顺序；
-            下面写三首课题曲的标题、难度与分区（分区决定歌曲底色）。
-          </p>
         </div>
         <div class="dani-row-list" id="daniRowList">
           <div class="dani-empty">正在加载编辑器…</div>
@@ -14092,6 +14089,9 @@ if (miniBadgeComboInput) {
       rowList: document.getElementById('daniRowList'),
       titleInput: document.getElementById('daniTitleInput'),
       addRow: document.getElementById('daniAddRow'),
+      exportText: document.getElementById('daniExportText'),
+      importText: document.getElementById('daniImportText'),
+      importFile: document.getElementById('daniImportFile'),
       reset: document.getElementById('daniReset'),
       clear: document.getElementById('daniClear'),
       download: document.getElementById('daniDownload'),
@@ -14651,17 +14651,70 @@ if (miniBadgeComboInput) {
       }
     }
 
+    function daniSafeFileTitle() {
+      return String(daniState.title || '段位图')
+        .replace(/[\\/:*?"<>|]+/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 40) || '段位图';
+    }
+
+    function exportDaniText() {
+      const rows = daniState.rows.map(row => {
+        const item = { title: row.title, color: row.color };
+        if (row.colorManualTitle) item.colorManualTitle = row.colorManualTitle;
+        item.songs = row.songs.map(song => ({
+          title: song.title,
+          diff: song.diff,
+          genre: song.genre
+        }));
+        return item;
+      });
+      const payload = {
+        format: 'taiko-dani-editor',
+        version: 1,
+        title: daniState.title,
+        rows
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], {
+        type: 'application/json;charset=utf-8'
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '段位图-' + daniSafeFileTitle() + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    function importDaniText(text) {
+      const source = String(text == null ? '' : text).replace(/^\uFEFF/, '').trim();
+      if (!source) throw new Error('文本为空');
+      let parsed;
+      try {
+        parsed = JSON.parse(source);
+      } catch (error) {
+        throw new Error('不是有效的 JSON 文本');
+      }
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.rows)) {
+        throw new Error('文本里没有 rows 数组');
+      }
+      daniState = normalizeDaniState(parsed);
+      daniEls.titleInput.value = daniState.title;
+      renderDaniEditor();
+      renderDani();
+      saveDaniStateNow();
+      alert('已导入 ' + daniState.rows.length + ' 行配置。');
+    }
+
     function downloadDaniPng() {
       if (!daniImagesReady || !daniFontSettled) {
         alert('素材/字体还在加载，请稍候再导出。');
         return;
       }
-      const safeTitle = String(daniState.title || '段位图')
-        .replace(/[\\/:*?"<>|]+/g, '_')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 40) || '段位图';
-      const fileName = '段位图-' + safeTitle + '.png';
+      const fileName = '段位图-' + daniSafeFileTitle() + '.png';
       try {
         daniEls.canvas.toBlob(blob => {
           if (!blob) {
@@ -14694,6 +14747,19 @@ if (miniBadgeComboInput) {
         scheduleSaveDaniState();
       });
       daniEls.addRow.addEventListener('click', addDaniRow);
+      daniEls.exportText.addEventListener('click', exportDaniText);
+      daniEls.importText.addEventListener('click', () => daniEls.importFile.click());
+      daniEls.importFile.addEventListener('change', async () => {
+        const file = daniEls.importFile.files && daniEls.importFile.files[0];
+        if (!file) return;
+        try {
+          importDaniText(await file.text());
+        } catch (error) {
+          alert('导入失败：' + (error && error.message ? error.message : error));
+        } finally {
+          daniEls.importFile.value = '';
+        }
+      });
       daniEls.reset.addEventListener('click', restoreDaniExample);
       daniEls.clear.addEventListener('click', clearDaniRows);
       daniEls.download.addEventListener('click', downloadDaniPng);
