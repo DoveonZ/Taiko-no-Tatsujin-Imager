@@ -1536,8 +1536,8 @@
       min-width: 0;
     }
     .dani-row-color {
-      flex: 0 0 86px;
-      width: 86px;
+      flex: 0 0 104px;
+      width: 104px;
     }
     .dani-row-card input,
     .dani-row-card select {
@@ -1675,8 +1675,8 @@
         grid-template-columns: 1fr;
       }
       .dani-row-color {
-        flex-basis: 78px;
-        width: 78px;
+        flex-basis: 96px;
+        width: 96px;
       }
       .dani-preview-toolbar .btn {
         margin-left: auto;
@@ -2126,7 +2126,8 @@
             <button class="btn" id="daniClear" type="button">清空行</button>
           </div>
           <p class="dani-tip">
-            每一行是一个段位：行标题 + 背景色（级 / 蓝段 / 赤段 / 银人 / 达人 / 外传），
+            每一行是一个段位：行标题 + 背景色（五级~一级 / 初段~五段 / 六段~十段 / 玄人~超人 / 达人 / 外传）。
+            输入段位名时会自动匹配对应底色（兼容日式汉字与简体/繁体写法），之后仍可手动改成其他底色；
             下面写三首课题曲的标题、难度与分区（分区决定歌曲底色）。
           </p>
         </div>
@@ -13794,13 +13795,42 @@ if (miniBadgeComboInput) {
     const DANI_MAX_ROWS = 60;
 
     const DANI_ROW_COLORS = {
-      kyu: { label: '级', color: '#ffcf75' },
-      blue: { label: '蓝段', color: '#4aaaba' },
-      red: { label: '赤段', color: '#f55336' },
-      silver: { label: '银人', color: '#ced6de' },
+      kyu: { label: '五级~一级', color: '#ffcf75' },
+      blue: { label: '初段~五段', color: '#4aaaba' },
+      red: { label: '六段~十段', color: '#f55336' },
+      silver: { label: '玄人~超人', color: '#ced6de' },
       master: { label: '达人', color: '#ffd700' },
       gaiden: { label: '外传', color: '#5DB68C' }
     };
+
+    /* 段位名 → 行底色。只用于输入时的自动匹配，不限制用户手动改色。
+       键都写成简体/中文形式，日式汉字先由下面的 normalize 统一。 */
+    const DANI_ROW_TITLE_COLOR_KEYS = {
+      '级': 'kyu', '初级': 'kyu', '十级': 'kyu', '九级': 'kyu', '八级': 'kyu',
+      '七级': 'kyu', '六级': 'kyu', '五级': 'kyu', '四级': 'kyu', '三级': 'kyu',
+      '二级': 'kyu', '一级': 'kyu',
+      '初段': 'blue', '二段': 'blue', '三段': 'blue', '四段': 'blue', '五段': 'blue',
+      '六段': 'red', '七段': 'red', '八段': 'red', '九段': 'red', '十段': 'red',
+      '玄人': 'silver', '名人': 'silver', '超人': 'silver',
+      '达人': 'master',
+      '外传': 'gaiden', '先锋': 'gaiden', '次锋': 'gaiden', '中坚': 'gaiden',
+      '副将': 'gaiden', '大将': 'gaiden',
+      /* 旧的类别名和范围标签也认，方便直接填类别。 */
+      '银人': 'silver', '蓝段': 'blue', '赤段': 'red',
+      '五级~一级': 'kyu', '初段~五段': 'blue', '六段~十段': 'red', '玄人~超人': 'silver'
+    };
+
+    const DANI_ROW_TITLE_CHAR_VARIANTS = {
+      '級': '级', '達': '达', '伝': '传', '傳': '传', '鋒': '锋',
+      '堅': '坚', '將': '将', '銀': '银', '藍': '蓝'
+    };
+
+    function normalizeDaniRowTitleForColor(value) {
+      return String(value == null ? '' : value)
+        .replace(/[\s\u3000]+/g, '')
+        .replace(/[～〜]/g, '~')
+        .replace(/[級達伝傳鋒堅將銀藍]/g, ch => DANI_ROW_TITLE_CHAR_VARIANTS[ch] || ch);
+    }
 
     /* 分区 → 歌曲底色。颜色沿用原 /段位 绘图器的 GENRE_COLOUR 表；
        “J-POP/ポップス”“ポップス”在原表里同色，这里合并为一项。 */
@@ -13981,7 +14011,9 @@ if (miniBadgeComboInput) {
     }
 
     function cloneDaniExample() {
-      return JSON.parse(JSON.stringify(DANI_EXAMPLE_STATE));
+      const state = JSON.parse(JSON.stringify(DANI_EXAMPLE_STATE));
+      state.rows.forEach(row => { row.colorManualTitle = ''; });
+      return state;
     }
 
     function normalizeDaniSong(raw) {
@@ -13999,6 +14031,9 @@ if (miniBadgeComboInput) {
       return {
         title: typeof row.title === 'string' ? row.title.slice(0, 30) : '',
         color: daniSafeKey(row.color, DANI_ROW_COLORS, 'blue'),
+        colorManualTitle: typeof row.colorManualTitle === 'string'
+          ? normalizeDaniRowTitleForColor(row.colorManualTitle)
+          : '',
         songs: [0, 1, 2].map(i => normalizeDaniSong(songs[i]))
       };
     }
@@ -14288,6 +14323,23 @@ if (miniBadgeComboInput) {
       updateDaniStatus();
     }
 
+    /* 输入段位名时的自动底色。只认当前标题完全匹配的类别；如果用户已经
+       为“这个标题”手动选过底色，就不覆盖，直到标题换成另一个段位名。 */
+    function syncDaniAutoRowColor(row, rowCard) {
+      const normalizedTitle = normalizeDaniRowTitleForColor(row.title);
+      const matched = daniHasKey(DANI_ROW_TITLE_COLOR_KEYS, normalizedTitle)
+        ? DANI_ROW_TITLE_COLOR_KEYS[normalizedTitle]
+        : '';
+      if (!matched) return;
+      if (normalizedTitle === (row.colorManualTitle || '')) return;
+
+      row.color = matched;
+      row.colorManualTitle = '';
+      rowCard.style.setProperty('--row-color', DANI_ROW_COLORS[matched].color);
+      const colorSelect = rowCard.querySelector('.dani-row-color');
+      if (colorSelect) colorSelect.value = matched;
+    }
+
     function updateDaniField(target) {
       const field = target && target.dataset ? target.dataset.field : '';
       if (!field || !daniState) return;
@@ -14298,8 +14350,11 @@ if (miniBadgeComboInput) {
 
       if (field === 'rowTitle') {
         row.title = target.value;
+        syncDaniAutoRowColor(row, rowCard);
       } else if (field === 'rowColor') {
         row.color = daniSafeKey(target.value, DANI_ROW_COLORS, 'blue');
+        /* 记住“这个标题被手动改过色”，下一次相同标题不再自动覆盖。 */
+        row.colorManualTitle = normalizeDaniRowTitleForColor(row.title);
         rowCard.style.setProperty('--row-color', DANI_ROW_COLORS[row.color].color);
       } else {
         const songCard = target.closest('.dani-song');
@@ -14328,6 +14383,7 @@ if (miniBadgeComboInput) {
       daniState.rows.push({
         title: '新段位',
         color: 'blue',
+        colorManualTitle: '',
         songs: [newDaniSong(), newDaniSong(), newDaniSong()]
       });
       renderDaniEditor();
@@ -14451,6 +14507,11 @@ if (miniBadgeComboInput) {
 
       daniEls.rowList.addEventListener('input', event => {
         if (event.target && event.target.tagName === 'SELECT') return;
+        if (event.isComposing) return;
+        updateDaniField(event.target);
+      });
+      daniEls.rowList.addEventListener('compositionend', event => {
+        if (!event.target || event.target.tagName === 'SELECT') return;
         updateDaniField(event.target);
       });
       daniEls.rowList.addEventListener('change', event => {
