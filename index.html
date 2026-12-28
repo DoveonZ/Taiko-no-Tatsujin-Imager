@@ -1531,6 +1531,27 @@
       font-size: 0.7rem;
       color: var(--text-secondary);
     }
+    .dani-drag-handle {
+      flex: 0 0 auto;
+      width: 16px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      color: #b9ab9b;
+      cursor: grab;
+      font-size: 0.9rem;
+      line-height: 1;
+      user-select: none;
+    }
+    .dani-drag-handle:hover {
+      color: var(--text-secondary);
+      background: #f0ebe0;
+    }
+    .dani-drag-handle:active {
+      cursor: grabbing;
+    }
     .dani-row-title {
       flex: 1 1 auto;
       min-width: 0;
@@ -1601,6 +1622,9 @@
       gap: 5px;
     }
     .dani-song-label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
       font-size: 0.68rem;
       font-weight: 600;
       letter-spacing: 0.03em;
@@ -1614,6 +1638,22 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
       gap: 5px;
+    }
+    .dani-row-card.dani-dragging,
+    .dani-song.dani-dragging {
+      opacity: 0.45;
+    }
+    .dani-row-card.dani-drop-before {
+      box-shadow: 0 -4px 0 0 var(--accent), 0 1px 4px rgba(0, 0, 0, 0.03);
+    }
+    .dani-row-card.dani-drop-after {
+      box-shadow: 0 4px 0 0 var(--accent), 0 1px 4px rgba(0, 0, 0, 0.03);
+    }
+    .dani-song.dani-drop-before {
+      box-shadow: -4px 0 0 0 var(--accent);
+    }
+    .dani-song.dani-drop-after {
+      box-shadow: 4px 0 0 0 var(--accent);
     }
     .dani-preview-panel {
       align-self: start;
@@ -1677,6 +1717,12 @@
       .dani-row-color {
         flex-basis: 96px;
         width: 96px;
+      }
+      .dani-song.dani-drop-before {
+        box-shadow: 0 -4px 0 0 var(--accent);
+      }
+      .dani-song.dani-drop-after {
+        box-shadow: 0 4px 0 0 var(--accent);
       }
       .dani-preview-toolbar .btn {
         margin-left: auto;
@@ -2128,6 +2174,7 @@
           <p class="dani-tip">
             每一行是一个段位：行标题 + 背景色（五级~一级 / 初段~五段 / 六段~十段 / 玄人~超人 / 达人 / 外传）。
             输入段位名时会自动匹配对应底色（兼容日式汉字与简体/繁体写法），之后仍可手动改成其他底色；
+            拖动行首的 ≡ 可以调整段位顺序，拖动歌曲标签前的 ≡ 可以调整同一行三首曲目的顺序；
             下面写三首课题曲的标题、难度与分区（分区决定歌曲底色）。
           </p>
         </div>
@@ -13995,6 +14042,7 @@ if (miniBadgeComboInput) {
     let daniFontOk = false;
     let daniSaveTimer = null;
     let daniStorageWarned = false;
+    let daniDragState = null;
 
     const DANI_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -14125,7 +14173,10 @@ if (miniBadgeComboInput) {
           const genre = DANI_GENRES[song.genre] || DANI_GENRES.namco;
           return '' +
             '<div class="dani-song" data-song="' + songIndex + '" style="--song-color:' + genre.color + '">' +
-              '<div class="dani-song-label">歌曲 ' + (songIndex + 1) + '</div>' +
+              '<div class="dani-song-label">' +
+                '<span class="dani-drag-handle" draggable="true" title="拖动调整这首歌的顺序" aria-label="拖动调整这首歌的顺序">≡</span>' +
+                '歌曲 ' + (songIndex + 1) +
+              '</div>' +
               '<input type="text" class="dani-song-title" data-field="title" value="' + daniEscapeHtml(song.title) +
                 '" maxlength="120" placeholder="曲名" autocomplete="off" />' +
               '<div class="dani-song-meta">' +
@@ -14137,6 +14188,7 @@ if (miniBadgeComboInput) {
         return '' +
           '<div class="dani-row-card" data-row="' + rowIndex + '" style="--row-color:' + rowColor + '">' +
             '<div class="dani-row-head">' +
+              '<span class="dani-drag-handle" draggable="true" title="拖动调整这一行的顺序" aria-label="拖动调整这一行的顺序">≡</span>' +
               '<span class="dani-row-no">' + String(rowIndex + 1).padStart(2, '0') + '</span>' +
               '<input type="text" class="dani-row-title" data-field="rowTitle" value="' + daniEscapeHtml(row.title) +
                 '" maxlength="30" placeholder="段位名，如 初段" autocomplete="off" />' +
@@ -14375,6 +14427,82 @@ if (miniBadgeComboInput) {
       scheduleSaveDaniState();
     }
 
+    function clearDaniDropIndicators() {
+      if (!daniEls.rowList) return;
+      daniEls.rowList.querySelectorAll('.dani-drop-before, .dani-drop-after').forEach(element => {
+        element.classList.remove('dani-drop-before', 'dani-drop-after');
+      });
+    }
+
+    function clearDaniDragClasses() {
+      if (!daniEls.rowList) return;
+      daniEls.rowList.querySelectorAll('.dani-dragging').forEach(element => {
+        element.classList.remove('dani-dragging');
+      });
+    }
+
+    /* 根据鼠标落在目标卡片的哪一半判断插到前面还是后面：
+       行卡片看上下；歌曲卡片横排看左右，竖排看上下。 */
+    function computeDaniDropTarget(event) {
+      if (!daniDragState) return null;
+      const target = event.target;
+      if (!target || typeof target.closest !== 'function') return null;
+      const rowCard = target.closest('.dani-row-card');
+      if (!rowCard) return null;
+      const targetRowIndex = Number(rowCard.dataset.row);
+
+      if (daniDragState.type === 'row') {
+        if (targetRowIndex === daniDragState.rowIndex) return null;
+        const rect = rowCard.getBoundingClientRect();
+        return {
+          type: 'row',
+          rowCard,
+          rowIndex: targetRowIndex,
+          after: event.clientY > rect.top + rect.height / 2
+        };
+      }
+
+      if (daniDragState.type === 'song') {
+        if (targetRowIndex !== daniDragState.rowIndex) return null;
+        const songCard = target.closest('.dani-song');
+        if (!songCard) return null;
+        const targetSongIndex = Number(songCard.dataset.song);
+        if (targetSongIndex === daniDragState.songIndex) return null;
+        const songsGrid = songCard.closest('.dani-songs');
+        const cards = songsGrid ? songsGrid.querySelectorAll('.dani-song') : [];
+        let horizontal = true;
+        if (cards.length > 1) {
+          const firstRect = cards[0].getBoundingClientRect();
+          const secondRect = cards[1].getBoundingClientRect();
+          horizontal = Math.abs(firstRect.top - secondRect.top) < 2;
+        }
+        const rect = songCard.getBoundingClientRect();
+        return {
+          type: 'song',
+          songCard,
+          rowIndex: targetRowIndex,
+          songIndex: targetSongIndex,
+          after: horizontal
+            ? event.clientX > rect.left + rect.width / 2
+            : event.clientY > rect.top + rect.height / 2
+        };
+      }
+
+      return null;
+    }
+
+    function reorderDaniItems(items, fromIndex, targetIndex, after) {
+      if (!Array.isArray(items)) return;
+      if (fromIndex === targetIndex || fromIndex < 0 || targetIndex < 0 ||
+          fromIndex >= items.length || targetIndex >= items.length) return;
+      const [moved] = items.splice(fromIndex, 1);
+      let insertAt = targetIndex;
+      if (fromIndex < targetIndex) insertAt -= 1;
+      if (after) insertAt += 1;
+      insertAt = Math.max(0, Math.min(items.length, insertAt));
+      items.splice(insertAt, 0, moved);
+    }
+
     function addDaniRow() {
       if (daniState.rows.length >= DANI_MAX_ROWS) {
         alert('最多 ' + DANI_MAX_ROWS + ' 行。');
@@ -14541,6 +14669,90 @@ if (miniBadgeComboInput) {
         renderDaniEditor();
         renderDani();
         scheduleSaveDaniState();
+      });
+
+      daniEls.rowList.addEventListener('dragstart', event => {
+        const handle = event.target && event.target.closest
+          ? event.target.closest('.dani-drag-handle')
+          : null;
+        if (!handle) return;
+        const rowCard = handle.closest('.dani-row-card');
+        if (!rowCard) return;
+        const songCard = handle.closest('.dani-song');
+        const rowIndex = Number(rowCard.dataset.row);
+        daniDragState = songCard
+          ? { type: 'song', rowIndex, songIndex: Number(songCard.dataset.song) }
+          : { type: 'row', rowIndex };
+
+        const transfer = event.dataTransfer;
+        if (transfer) {
+          try { transfer.effectAllowed = 'move'; } catch (error) { /* 忽略 */ }
+          try {
+            transfer.setData('text/plain',
+              daniDragState.type + ':' + rowIndex +
+              (songCard ? ':' + daniDragState.songIndex : ''));
+          } catch (error) { /* 忽略 */ }
+          try {
+            if (transfer.setDragImage) transfer.setDragImage(songCard || rowCard, 20, 20);
+          } catch (error) { /* 合成事件下可能不支持 setDragImage */ }
+        }
+        (songCard || rowCard).classList.add('dani-dragging');
+        clearDaniDropIndicators();
+      });
+
+      daniEls.rowList.addEventListener('dragover', event => {
+        if (!daniDragState) return;
+        clearDaniDropIndicators();
+        const drop = computeDaniDropTarget(event);
+        if (!drop) return;
+        event.preventDefault();
+        if (event.dataTransfer) {
+          try { event.dataTransfer.dropEffect = 'move'; } catch (error) { /* 忽略 */ }
+        }
+        if (drop.type === 'row') {
+          drop.rowCard.classList.add(drop.after ? 'dani-drop-after' : 'dani-drop-before');
+        } else {
+          drop.songCard.classList.add(drop.after ? 'dani-drop-after' : 'dani-drop-before');
+        }
+      });
+
+      daniEls.rowList.addEventListener('dragleave', event => {
+        const next = event.relatedTarget;
+        if (!next || !daniEls.rowList.contains(next)) {
+          clearDaniDropIndicators();
+        }
+      });
+
+      daniEls.rowList.addEventListener('drop', event => {
+        if (!daniDragState) return;
+        const drop = computeDaniDropTarget(event);
+        if (!drop) return;
+        event.preventDefault();
+
+        const state = daniDragState;
+        if (state.type === 'row' && drop.type === 'row') {
+          reorderDaniItems(daniState.rows, state.rowIndex, drop.rowIndex, drop.after);
+        } else if (state.type === 'song' && drop.type === 'song' &&
+                   state.rowIndex === drop.rowIndex) {
+          reorderDaniItems(
+            daniState.rows[state.rowIndex].songs, state.songIndex, drop.songIndex, drop.after
+          );
+        } else {
+          return;
+        }
+
+        daniDragState = null;
+        clearDaniDropIndicators();
+        clearDaniDragClasses();
+        renderDaniEditor();
+        renderDani();
+        scheduleSaveDaniState();
+      });
+
+      daniEls.rowList.addEventListener('dragend', () => {
+        daniDragState = null;
+        clearDaniDropIndicators();
+        clearDaniDragClasses();
       });
 
       window.renderDaniPage = () => {
