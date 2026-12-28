@@ -2288,7 +2288,7 @@
   <!-- ============================================================
        [HTML-08] 页面七：称号生成（TitleMaker）
        来源：https://github.com/VEDA0013391/TitleMaker
-       文案已按校对表本地化；素材在 img/TitleMaker/，字体在 Font/。
+       文案已按校对表本地化；素材在 img/TitleMaker/，字体用本站原有的方正粗圆 / 勘亭流。
        ============================================================ -->
   <div class="app-container layout-ox" id="titlePage" style="display:none;">
     <div class="app-header">
@@ -13076,10 +13076,17 @@ function openImagePreview(canvas) {
           }
       }
 
+      /* 本页复用的两个原有字体（DFPKanteiryu / FZYuan）的加载 Promise。
+         称号生成页要等这两个字体就绪再绘制，避免用回退字体出图。 */
+      let coreFontsPromise = null;
+
       async function initialize() {
         loadingVideo.load();
-        await loadCustomFont();
-        await loadNumberFont(); 
+        coreFontsPromise = (async () => {
+          await loadCustomFont();
+          await loadNumberFont();
+        })();
+        await coreFontsPromise;
         await loadChineseMap();
         await loadExamples();
         preloadAllImages();
@@ -14205,21 +14212,17 @@ if (miniBadgeComboInput) {
          可选叠加段位（段位名 + 边框颜色 + 合格颜色）。
          输入/选项变化即时重绘（没有「生成」按钮）；默认 どんちゃん / 小咚 /
          虹称号 / 五级（边框虹、合格金）。
-         素材已复制到 img/TitleMaker/，字体在 Font/（fot.otf、GW.ttf、
-         Korea.otf、EBG.ttf）。绘制坐标与原版完全一致，勿随意改动。 */
+         素材已复制到 img/TitleMaker/；字体改用本站原有的
+         方正粗圆（FZYuan）+ 勘亭流（DFPKanteiryu）。绘制坐标与原版完全一致。 */
       const TM_CANVAS_WIDTH = 556;
       const TM_CANVAS_HEIGHT = 140;
       const TM_TITLE_MAX_FONT = 25;
       const TM_TITLE_MIN_FONT = 14;
       const TM_TITLE_MAX_WIDTH = 440;
       const TM_PLAYER_NAME_FONT = 25;
-      /* 与原版相同的四个字体；字体名加 TM 前缀，避免与本页其它字体重名 */
-      const TM_FONT_DATAS = [
-        ['TMFot', 'Font/fot.otf'],
-        ['TMGW', 'Font/GW.ttf'],
-        ['TMKorea', 'Font/Korea.otf'],
-        ['TMRussia', 'Font/EBG.ttf']
-      ];
+      /* 改用本站原有字体：方正粗圆为主（圆润、中文覆盖全），勘亭流兜底。
+         原 TitleMaker 的四个日文/韩文字体缺字严重，已弃用并删除。 */
+      const TM_FONT_STACK = '"FZYuan", "DFPKanteiryu", "Microsoft YaHei", sans-serif';
       const tmCanvas = document.getElementById('tmCanvas');
       const tmCtx = tmCanvas.getContext('2d');
       const tmForm = document.getElementById('tmForm');
@@ -14245,9 +14248,9 @@ if (miniBadgeComboInput) {
         tmStatus.classList.toggle('error', !!isError);
       }
 
-      /* 字体加载：进入第 7 页时才加载（tmLoadFonts 由 applyPageLayout 调用，
-         不会拖慢其它页面的首屏）。字体就绪后立刻画一次；已经就绪时再次进入
-         本页也直接重画，保证画布内容始终和表单一致。 */
+      /* 字体就绪：不再自己加载字体，只等 initialize() 里的原有字体
+         （DFPKanteiryu / FZYuan）加载完成。就绪后立刻画一次；已经就绪时
+         再次进入本页也直接重画，保证画布内容始终和表单一致。 */
       function tmLoadFonts() {
         if (tmFontsReady) {
           tmDrawPlate();
@@ -14255,11 +14258,7 @@ if (miniBadgeComboInput) {
         }
         if (tmFontsPromise) return tmFontsPromise;
         tmSetStatus('字体加载中，请稍候', false);
-        tmFontsPromise = Promise.all(
-          TM_FONT_DATAS.map(([name, path]) =>
-            new FontFace(name, `url(${path})`).load().then(font => document.fonts.add(font))
-          )
-        ).then(() => {
+        tmFontsPromise = Promise.resolve(coreFontsPromise).then(() => {
           tmFontsReady = true;
           tmDrawPlate();
         }).catch(err => {
@@ -14290,7 +14289,7 @@ if (miniBadgeComboInput) {
       tmDownloadButton.addEventListener('click', tmHandleDownload);
 
       function tmFontStack() {
-        return TM_FONT_DATAS.map(([name]) => `'${name}'`).join(', ');
+        return TM_FONT_STACK;
       }
 
       /* 即时渲染入口。每次调用都领一个新序号，异步加载回来时序号对不上
