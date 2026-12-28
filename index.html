@@ -13998,20 +13998,29 @@ if (miniBadgeComboInput) {
     }
 
     /* 分区 → 歌曲底色。颜色沿用原 /段位 绘图器的 GENRE_COLOUR 表；
-       “J-POP/ポップス”“ポップス”在原表里同色，这里合并为一项。 */
+       同色分区只保留一个：J-POP/华语流行→流行，童谣→综合。 */
     const DANI_GENRES = {
-      jpop: { label: 'J-POP', color: '#49d5eb' },
       anime: { label: '动漫', color: '#fe90d2' },
-      minyo: { label: '童谣', color: '#0acc2a' },
       variety: { label: '综合', color: '#0acc2a' },
       namco: { label: '南梦宫', color: '#ff7028' },
       classic: { label: '古典', color: '#ded523' },
       game: { label: '游戏', color: '#cc8aeb' },
       vocaloid: { label: '博歌乐', color: '#cbcfde' },
       kids: { label: '儿童', color: '#fdc000' },
-      chinese: { label: '华语流行', color: '#49d5eb' },
       pop: { label: '流行', color: '#49d5eb' }
     };
+
+    /* 旧任务/已保存数据里的同色分区键，读入时合并到保留的键。 */
+    const DANI_GENRE_ALIASES = {
+      jpop: 'pop',
+      chinese: 'pop',
+      minyo: 'variety'
+    };
+
+    function normalizeDaniGenre(value) {
+      const aliased = daniHasKey(DANI_GENRE_ALIASES, value) ? DANI_GENRE_ALIASES[value] : value;
+      return daniSafeKey(aliased, DANI_GENRES, 'namco');
+    }
 
     const DANI_DIFFS = [
       { key: 'Easy', label: '简单', src: 'img/dani/diff_easy.png' },
@@ -14061,7 +14070,7 @@ if (miniBadgeComboInput) {
         ["最终鬼畜妹Frandre・S", "Hard", "variety"]
       ]],
       ["初段", "blue", [
-        ["Natsumatsuri", "Mania", "jpop"],
+        ["Natsumatsuri", "Mania", "pop"],
         ["HAPPY SYNTHESIZER", "Mania", "vocaloid"],
         ["怪兽", "Mania", "pop"]
       ]],
@@ -14190,7 +14199,7 @@ if (miniBadgeComboInput) {
       return {
         title: typeof song.title === 'string' ? song.title.slice(0, 120) : '',
         diff: daniSafeKey(song.diff, DANI_DIFF_BY_KEY, 'Mania'),
-        genre: daniSafeKey(song.genre, DANI_GENRES, 'namco')
+        genre: normalizeDaniGenre(song.genre)
       };
     }
 
@@ -14539,7 +14548,7 @@ if (miniBadgeComboInput) {
         } else if (field === 'diff') {
           song.diff = daniSafeKey(target.value, DANI_DIFF_BY_KEY, 'Mania');
         } else if (field === 'genre') {
-          song.genre = daniSafeKey(target.value, DANI_GENRES, 'namco');
+          song.genre = normalizeDaniGenre(target.value);
           songCard.style.setProperty('--song-color', DANI_GENRES[song.genre].color);
         }
       }
