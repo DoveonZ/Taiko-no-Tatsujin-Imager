@@ -1013,6 +1013,135 @@
     }
 
     /* ============================================================
+       [CSS-13] 称号生成（TitleMaker）
+       从 https://github.com/VEDA0013391/TitleMaker 搬运。
+       预览区沿用歌曲名牌的暗色框，表单沿用本站的浅色卡片风格。
+       ============================================================ */
+    #titlePage {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .tm-preview {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--preview-bg);
+      border: 2px dashed var(--preview-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      overflow-x: auto;
+    }
+    .tm-preview canvas {
+      display: block;
+      width: 100%;
+      max-width: 556px;
+      height: auto;
+    }
+    .tm-form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 18px;
+      background: #f8f5f0;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .tm-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+    .tm-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .tm-field > label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .tm-field input[type="text"],
+    .tm-field select {
+      width: 100%;
+      height: var(--ctrl-height);
+      padding: 0 10px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--input-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+    .tm-field input[type="text"]:focus,
+    .tm-field select:focus {
+      border-color: var(--accent);
+    }
+    .tm-field input[type="text"]::placeholder {
+      color: #a99e8f;
+    }
+    .tm-dan-options {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 16px;
+      padding: 14px;
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--input-bg);
+    }
+    .tm-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: var(--ctrl-height);
+      padding: 0 4px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .tm-toggle input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .tm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+    .tm-actions .btn {
+      justify-content: center;
+      min-width: 128px;
+      height: 44px;
+      font-size: 0.95rem;
+    }
+    .tm-actions .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    @media (max-width: 768px) {
+      .tm-row {
+        grid-template-columns: 1fr;
+      }
+      .tm-dan-options {
+        grid-template-columns: 1fr;
+      }
+      .tm-actions .btn {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    /* ============================================================
        [CSS-11] 谱面统计面板（TJA 模式）
        ============================================================ */
     .stats-panel {
@@ -1427,7 +1556,7 @@
       }
     }
     /* ============================================================
-       [CSS-06] 页面六：段位图生成（编辑器 / 预览）
+       [CSS-06] 页面七：段位图生成（编辑器 / 预览）
        ============================================================ */
     #daniPage {
       grid-template-columns: 1fr;
@@ -1821,15 +1950,16 @@
 
   <!-- 侧边栏 -->
   <div id="sidebar" class="sidebar">
-    <!-- 六个页面，序号 1~6：地址栏 #1..#6（或 ?page=N）可直接进入。
+    <!-- 七个页面，序号 1~7：地址栏 #1..#7（或 ?page=N）可直接进入。
          1 = ox 模式（谱面图生成），2 = tja 模式，两者共用 #appContainer，
-         靠 tjaModeActive 切换显示哪一套 UI；6 = 自制段位图。 -->
+         靠 tjaModeActive 切换显示哪一套 UI；7 = 自制段位图。 -->
     <button class="sidebar-menu-btn active" data-page="1">1 谱面图生成</button>
     <button class="sidebar-menu-btn" data-page="2">2 tja-tools</button>
     <button class="sidebar-menu-btn" data-page="3">3 练习谱生成</button>
     <button class="sidebar-menu-btn" data-page="4">4 歌曲名牌</button>
-    <button class="sidebar-menu-btn" data-page="5">5 Note皮肤生成</button>
-    <button class="sidebar-menu-btn" data-page="6">6 段位图生成</button>
+    <button class="sidebar-menu-btn" data-page="5">5 称号生成</button>
+    <button class="sidebar-menu-btn" data-page="6">6 Note皮肤生成</button>
+    <button class="sidebar-menu-btn" data-page="7">7 段位图生成</button>
     <a href="https://taiko.donders.work/" target="_blank" rel="noopener noreferrer" class="sidebar-menu-btn" style="text-decoration:none; display:block;">更多工具</a>
   </div>
   <!-- ============================================================
@@ -2146,7 +2276,131 @@
   </div>
 
   <!-- ============================================================
-       [HTML-05] 页面五：Note皮肤生成
+       [HTML-08] 页面五：称号生成（TitleMaker）
+       来源：https://github.com/VEDA0013391/TitleMaker
+       文案已按校对表本地化；素材在 img/TitleMaker/，字体在 Font/。
+       ============================================================ -->
+  <div class="app-container layout-ox" id="titlePage" style="display:none;">
+    <div class="app-header">
+      <h1>称号生成器</h1>
+    </div>
+
+    <div class="tm-preview">
+      <canvas id="tmCanvas" width="556" height="140"></canvas>
+    </div>
+
+    <form id="tmForm" class="tm-form">
+      <div class="tm-row">
+        <div class="tm-field">
+          <label for="tmTitle">称号</label>
+          <input type="text" id="tmTitle" maxlength="30" placeholder="请输入称号" />
+        </div>
+        <div class="tm-field">
+          <label for="tmName">玩家名</label>
+          <input type="text" id="tmName" maxlength="10" placeholder="请输入玩家名" />
+        </div>
+      </div>
+
+      <div class="tm-row">
+        <div class="tm-field">
+          <label for="tmType">称号底板</label>
+          <select id="tmType">
+            <option value="gold">金称号</option>
+            <option value="rainbow">虹称号</option>
+            <option value="purple">紫称号</option>
+            <option value="wood">木称号</option>
+            <option value="donderful" selected>全良称号（鬼）</option>
+            <option value="full">全连称号（鬼）</option>
+            <option value="clear">通关称号（鬼）</option>
+            <option value="donderful-e">全良称号（里）</option>
+            <option value="full-e">全连称号（里）</option>
+            <option value="clear-e">通关称号（里）</option>
+            <option value="g-ga">外传（银枠赤合格）</option>
+            <option value="g-gk">外传（银枠金合格）</option>
+            <option value="g-ka">外传（金枠赤合格）</option>
+            <option value="g-kk">外传（金枠金合格）</option>
+            <option value="g-nk">外传（虹枠金合格）</option>
+            <option value="ai-1">电脑进化 Ver.1.0～1.4</option>
+            <option value="ai-2">电脑进化 Ver.2.0～2.4</option>
+            <option value="ai-3">电脑进化 Ver.3.0～3.4</option>
+            <option value="ai-4">机械降神（Deus Ex Machina）</option>
+            <option value="yamimaki-1">袭来！暗之Machina（暗AI咚）</option>
+            <option value="yamimaki-2">杂鱼♡太鼓玩家（暗Machina）</option>
+            <option value="yamimaki-3">拯救玛琪娜之人</option>
+            <option value="donchare">暗之咚挑战</option>
+            <option value="donchare2">暗之咚挑战EX</option>
+            <option value="25th">25周年纪念</option>
+            <option value="twso-24">参加 TWSO'24</option>
+            <option value="twso-25">参加 TWSO'25</option>
+            <option value="none-1">未设置（1P）</option>
+            <option value="none-2">未设置（2P）</option>
+          </select>
+        </div>
+        <label class="tm-toggle">
+          <span>显示段位</span>
+          <input type="checkbox" id="tmDanToggle" checked />
+        </label>
+      </div>
+
+      <div id="tmDanOptions" class="tm-dan-options">
+        <div class="tm-field">
+          <label for="tmDanLevel">段位</label>
+          <select id="tmDanLevel">
+            <optgroup label="- 级位 -">
+              <option value="gok">五级</option>
+              <option value="yok">四级</option>
+              <option value="sak">三级</option>
+              <option value="nik">二级</option>
+              <option value="ikk">一级</option>
+            </optgroup>
+            <optgroup label="- 蓝段位 -">
+              <option value="shd">初段</option>
+              <option value="nid">二段</option>
+              <option value="sad">三段</option>
+              <option value="yod">四段</option>
+              <option value="god">五段</option>
+            </optgroup>
+            <optgroup label="- 红段位 -">
+              <option value="rod">六段</option>
+              <option value="nad">七段</option>
+              <option value="had">八段</option>
+              <option value="kud">九段</option>
+              <option value="jud">十段</option>
+            </optgroup>
+            <optgroup label="- 达人段位 -">
+              <option value="kur">玄人</option>
+              <option value="mei">名人</option>
+              <option value="cho">超人</option>
+              <option value="tat">达人</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="tm-field">
+          <label for="tmFrameColor">边框颜色</label>
+          <select id="tmFrameColor">
+            <option value="k">金</option>
+            <option value="g">银</option>
+            <option value="n" selected>虹</option>
+          </select>
+        </div>
+        <div class="tm-field">
+          <label for="tmPassColor">合格</label>
+          <select id="tmPassColor">
+            <option value="k" selected>金</option>
+            <option value="a">红</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="tm-actions">
+        <button class="btn btn-primary" id="tmSubmitButton" type="submit" disabled>生成</button>
+        <button class="btn" id="tmDownloadButton" type="button" disabled>下载</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============================================================
+       [HTML-05] 页面六：Note皮肤生成
        ============================================================ -->
   <div class="app-container layout-ox" id="noteSkinPage" style="display:none;">
     <div class="app-header">
@@ -2237,7 +2491,7 @@
   </div>
 </div>
   <!-- ============================================================
-       [HTML-07] 页面六：段位图生成（自制历代段位课题图）
+       [HTML-07] 页面七：段位图生成（自制历代段位课题图）
        ============================================================ -->
   <div class="app-container" id="daniPage" style="display:none;">
     <div class="app-header">
@@ -2506,6 +2760,7 @@
          [JS-18] 字符映射表        [JS-19] 快捷示例
          [JS-20] 初始化与全局事件绑定
          [JS-21] 歌曲名牌生成
+         [JS-25] 称号生成（TitleMaker）
          [JS-24] 曲目信息卡（封面 + 难度牌 + combo + BPM + 谱师名 + 流速/最高密度）
        ============================================================================ */
     (() => {
@@ -2625,6 +2880,7 @@
       const sidebarBtns = document.querySelectorAll('.sidebar-menu-btn');
       const taikoPage = document.getElementById('appContainer');      // 谱面页面
       const nameplatePage = document.getElementById('nameplateContainer'); // 名牌页面
+      const titlePage = document.getElementById('titlePage');         // 称号生成页面
       const daniPage = document.getElementById('daniPage');           // 段位图页面
       const rowSpacingInput = document.getElementById('rowSpacingInput');
       const rowSpacingItem = document.getElementById('rowSpacingItem');
@@ -12832,7 +13088,7 @@ function openImagePreview(canvas) {
       sidebarToggle.addEventListener('click', () => {
         sidebar.classList.toggle('open');
       });
-      /* 「Note皮肤生成」侧边栏项现由页面路由直接进第 5 页，
+      /* 「Note皮肤生成」侧边栏项现由页面路由直接进第 6 页，
          不再单独弹版本窗（否则会和路由跳页同时发生）。
          版本窗仍由 btnTNDE 等入口打开。 */
 
@@ -12846,11 +13102,11 @@ function openImagePreview(canvas) {
           }
       });
 
-      /* 选择版本后进入独立页面（第 5 页） */
+      /* 选择版本后进入独立页面（第 6 页） */
       btnTNDE.addEventListener('click', () => {
           noteSkinVersionPicked = true;
           noteSkinVersionModal.style.display = 'none';
-          goToPage(5);
+          goToPage(6);
           // 构建网格（已建过则保留用户上传替换过的格子）
           ensureNoteSkinGrid();
       });
@@ -12983,11 +13239,12 @@ function openImagePreview(canvas) {
           updateExerciseFinalPreview();
       });
       // 页面切换
-      /* ==================== [JS-22] 页面路由（1~6） ====================
-         六个页面，地址栏 #1..#6（或 ?page=N）可直接进入：
+      /* ==================== [JS-22] 页面路由（1~7） ====================
+         七个页面，地址栏 #1..#7（或 ?page=N）可直接进入：
            1 谱面图生成（ox 模式）   2 tja-tools（tja 模式）
            3 练习谱生成              4 歌曲名牌（含 Combo 徽章）
-           5 Note皮肤生成            6 段位图生成
+           5 称号生成                6 Note皮肤生成
+           7 段位图生成
          1 和 2 共用 #appContainer，靠 tjaModeActive 决定显示哪一套 UI，
          所以「页面即模式」，不再需要单独的切换按钮。 */
       const PAGE_MAP = {
@@ -12995,8 +13252,9 @@ function openImagePreview(canvas) {
         '2': { el: taikoPage, title: 'tja-tools' },
         '3': { el: exercisePage, title: '练习谱生成' },
         '4': { el: nameplatePage, title: '歌曲名牌' },
-        '5': { el: noteSkinPage, title: 'Note皮肤生成' },
-        '6': { el: daniPage, title: '段位图生成' }
+        '5': { el: titlePage, title: '称号生成' },
+        '6': { el: noteSkinPage, title: 'Note皮肤生成' },
+        '7': { el: daniPage, title: '段位图生成' }
       };
       let currentPageId = '1';
       /* 第 4 页「等名牌图片就绪」的轮询句柄（模块级，避免重复挂定时器） */
@@ -13084,7 +13342,7 @@ function openImagePreview(canvas) {
           tjaContentEdited = false;
           updateTjaModeUI();
         }
-        [taikoPage, exercisePage, nameplatePage, noteSkinPage, daniPage].forEach(p => {
+        [taikoPage, exercisePage, nameplatePage, titlePage, noteSkinPage, daniPage].forEach(p => {
           if (p) p.style.display = (p === conf.el) ? '' : 'none';
         });
         document.title = conf.title + ' - 太鼓之达人图像生成器';
@@ -13113,18 +13371,23 @@ function openImagePreview(canvas) {
             }, 100);
           }
         }
-        /* 第 5 页（Note皮肤生成）：版本窗若还开着就收起，网格没建过就建一次。
+        /* 第 5 页（称号生成）：首次进入时加载 TitleMaker 的四个字体。
+           字体加载完之前「生成」按钮保持禁用，避免用回退字体画出不一样的图。 */
+        if (id === '5') {
+          tmLoadFonts();
+        }
+        /* 第 6 页（Note皮肤生成）：版本窗若还开着就收起，网格没建过就建一次。
            这里以前什么都不做，于是从侧边栏或地址进本页只有一片空白 ——
            唯独 buildNoteSkinGrid() 的调用藏在版本窗里的 btnTNDE 上，
            而那个按钮自己就在窗里，没人打得开它。 */
-        if (id === '5') {
+        if (id === '6') {
           noteSkinVersionModal.style.display = 'none';
           ensureNoteSkinGrid();
         }
-        /* 第 6 页（段位图生成）的编辑器在页面末尾的独立脚本里初始化。
+        /* 第 7 页（段位图生成）的编辑器在页面末尾的独立脚本里初始化。
            初始化完成前 window.renderDaniPage 还不存在，此时跳过即可；
            该脚本会在自己加载完成后主动补画一次。 */
-        if (id === '6' && typeof window.renderDaniPage === 'function') {
+        if (id === '7' && typeof window.renderDaniPage === 'function') {
           window.renderDaniPage();
         }
         sidebar.classList.remove('open');
@@ -13169,10 +13432,10 @@ function openImagePreview(canvas) {
         if (!btn.dataset.page) return;
         btn.addEventListener('click', () => {
           const id = btn.dataset.page || '1';
-          /* 第 5 页（Note皮肤生成）要先选模拟器版本。版本窗的唯一入口就在这里：
+          /* 第 6 页（Note皮肤生成）要先选模拟器版本。版本窗的唯一入口就在这里：
              btnTNDE 在窗内，靠它自己是永远打不开的，侧边栏必须负责弹窗。
              选过一次后不再拦，直接进页面（回来时不再打扰）。 */
-          if (id === '5' && !noteSkinVersionPicked) {
+          if (id === '6' && !noteSkinVersionPicked) {
             noteSkinVersionModal.style.display = 'flex';
             return;
           }
@@ -13926,6 +14189,291 @@ if (miniBadgeComboInput) {
   miniBadgeComboInput.addEventListener('input', updateMiniBadgePreview);
 }
 
+      /* ==================== [JS-25] 称号生成（TitleMaker） ====================
+         从 https://github.com/VEDA0013391/TitleMaker 搬运并本地化：
+         556×140 画布；称号最多 30 字、玩家名最多 10 字；29 种底板；
+         可选叠加段位（段位名 + 边框颜色 + 合格颜色）。
+         素材已复制到 img/TitleMaker/，字体在 Font/（fot.otf、GW.ttf、
+         Korea.otf、EBG.ttf）。绘制坐标与原版完全一致，勿随意改动。 */
+      const TM_CANVAS_WIDTH = 556;
+      const TM_CANVAS_HEIGHT = 140;
+      const TM_TITLE_MAX_FONT = 25;
+      const TM_TITLE_MIN_FONT = 14;
+      const TM_TITLE_MAX_WIDTH = 440;
+      const TM_PLAYER_NAME_FONT = 25;
+      /* 与原版相同的四个字体；字体名加 TM 前缀，避免与本页其它字体重名 */
+      const TM_FONT_DATAS = [
+        ['TMFot', 'Font/fot.otf'],
+        ['TMGW', 'Font/GW.ttf'],
+        ['TMKorea', 'Font/Korea.otf'],
+        ['TMRussia', 'Font/EBG.ttf']
+      ];
+      const tmCanvas = document.getElementById('tmCanvas');
+      const tmCtx = tmCanvas.getContext('2d');
+      const tmForm = document.getElementById('tmForm');
+      const tmTitle = document.getElementById('tmTitle');
+      const tmName = document.getElementById('tmName');
+      const tmType = document.getElementById('tmType');
+      const tmDanToggle = document.getElementById('tmDanToggle');
+      const tmDanOptions = document.getElementById('tmDanOptions');
+      const tmDanLevel = document.getElementById('tmDanLevel');
+      const tmFrameColor = document.getElementById('tmFrameColor');
+      const tmPassColor = document.getElementById('tmPassColor');
+      const tmSubmitButton = document.getElementById('tmSubmitButton');
+      const tmDownloadButton = document.getElementById('tmDownloadButton');
+      let tmImageDrawn = false;
+      let tmFontsReady = false;
+      let tmFontsPromise = null;
+
+      /* 字体加载：进入第 5 页时才加载（tmLoadFonts 由 applyPageLayout 调用，
+         不会拖慢其它页面的首屏）。加载完之前「生成」按钮保持禁用。 */
+      function tmLoadFonts() {
+        if (tmFontsReady) return Promise.resolve();
+        if (tmFontsPromise) return tmFontsPromise;
+        tmFontsPromise = Promise.all(
+          TM_FONT_DATAS.map(([name, path]) =>
+            new FontFace(name, `url(${path})`).load().then(font => document.fonts.add(font))
+          )
+        ).then(() => {
+          tmFontsReady = true;
+          tmSubmitButton.disabled = false;
+        }).catch(err => {
+          console.error('称号生成字体加载失败：', err);
+          tmFontsPromise = null;
+        });
+        return tmFontsPromise;
+      }
+
+      tmDanToggle.addEventListener('change', () => {
+        tmDanOptions.style.display = tmDanToggle.checked ? '' : 'none';
+      });
+
+      tmForm.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!tmFontsReady) {
+          alert('字体加载中，请稍候');
+          return;
+        }
+        tmDrawPlate();
+      });
+
+      tmDownloadButton.addEventListener('click', tmHandleDownload);
+
+      function tmFontStack() {
+        return TM_FONT_DATAS.map(([name]) => `'${name}'`).join(', ');
+      }
+
+      function tmDrawPlate() {
+        const title = tmTitle.value.trim();
+        const name = tmName.value.trim();
+        const type = tmType.value;
+        const showDan = tmDanToggle.checked;
+        const isNonePlate = type.startsWith('none-');
+
+        if (!name) {
+          alert('请输入玩家名');
+          return;
+        }
+        if (!isNonePlate && !title) {
+          alert('请输入称号名');
+          return;
+        }
+
+        const plateImage = new Image();
+
+        plateImage.onload = () => {
+          tmCtx.clearRect(0, 0, TM_CANVAS_WIDTH, TM_CANVAS_HEIGHT);
+
+          // 底板本体
+          tmCtx.drawImage(
+            plateImage,
+            0,
+            TM_CANVAS_HEIGHT - plateImage.height,
+            TM_CANVAS_WIDTH,
+            plateImage.height
+          );
+
+          // 显示段位时，下半部分用 display_dan 素材再叠一层
+          if (showDan) {
+            tmDrawDisplayDan(type, () => {
+              tmDrawPlateContents(title, name, true);
+            });
+          } else {
+            tmDrawPlateContents(title, name, false);
+          }
+        };
+
+        plateImage.onerror = () =>
+          tmHandleError('底板图片加载失败。\n素材仍在寻找中……');
+
+        plateImage.src = `img/TitleMaker/plate/dan/${type}.png`;
+      }
+
+      function tmDrawDisplayDan(type, callback) {
+        let fileName = 'default.png';
+
+        if (/^clear(?:-e)?$/.test(type)) {
+          fileName = 'clear.png';
+        } else if (/^full(?:-e)?$/.test(type)) {
+          fileName = 'full.png';
+        } else if (/^donderful(?:-e)?$/.test(type)) {
+          fileName = 'donderful.png';
+        } else if (/^g-.*a$/.test(type)) {
+          fileName = 'g-ga.png';
+        } else if (/^g-.*k$/.test(type)) {
+          fileName = 'g-gk.png';
+        }
+
+        const displayDanImage = new Image();
+
+        displayDanImage.onload = () => {
+          tmCtx.drawImage(
+            displayDanImage,
+            0,
+            TM_CANVAS_HEIGHT - displayDanImage.height
+          );
+          callback();
+        };
+
+        displayDanImage.onerror = () => {
+          tmHandleError(`段位显示素材（${fileName}）加载失败。`);
+        };
+
+        displayDanImage.src = `img/TitleMaker/plate/display_dan/${fileName}`;
+      }
+
+      function tmDrawPlateContents(title, name, showDan) {
+        if (title) {
+          tmDrawTitle(title);
+        }
+
+        tmDrawPlayerName(name, showDan);
+
+        if (showDan) {
+          tmDrawDanImage();
+        } else {
+          tmEnableDownload();
+        }
+      }
+
+      function tmDrawTitle(title) {
+        let fontSize = TM_TITLE_MAX_FONT;
+        const fontStack = tmFontStack();
+
+        tmCtx.font = `${fontSize}px ${fontStack}`;
+
+        while (
+          tmCtx.measureText(title).width > TM_TITLE_MAX_WIDTH &&
+          fontSize > TM_TITLE_MIN_FONT
+        ) {
+          fontSize--;
+          tmCtx.font = `${fontSize}px ${fontStack}`;
+        }
+
+        tmCtx.textAlign = 'center';
+        tmCtx.textBaseline = 'middle';
+        tmCtx.fillStyle = '#000';
+        tmCtx.fillText(title, TM_CANVAS_WIDTH / 2, 72);
+      }
+
+      function tmDrawPlayerName(name, showDan) {
+        const fontStack = tmFontStack();
+
+        tmCtx.font = `${TM_PLAYER_NAME_FONT}px ${fontStack}`;
+        tmCtx.textAlign = 'center';
+        tmCtx.textBaseline = 'middle';
+        tmCtx.lineWidth = 6;
+        tmCtx.strokeStyle = '#000';
+        tmCtx.fillStyle = '#fff';
+        tmCtx.miterLimit = 1;
+
+        const textWidth = tmCtx.measureText(name).width;
+        const y = 114.5;
+
+        let x = showDan
+          ? TM_CANVAS_WIDTH * 0.26
+          : TM_CANVAS_WIDTH / 2;
+
+        if (showDan) {
+          const maxWidth = TM_CANVAS_WIDTH / 2 - 20;
+
+          if (textWidth > maxWidth) {
+            x -= (textWidth - maxWidth) / 2;
+          }
+        }
+
+        tmCtx.strokeText(name, x, y);
+        tmCtx.fillText(name, x, y);
+      }
+
+      function tmDrawDanImage() {
+        const danLevel = tmDanLevel.value;
+        const frameColor = tmFrameColor.value;
+        const passColor = tmPassColor.value;
+
+        const danImage = new Image();
+
+        danImage.onload = () => {
+          const scale = 0.85;
+          const w = danImage.width * scale;
+          const h = danImage.height * scale;
+
+          const x = TM_CANVAS_WIDTH - w - 100;
+          const y = TM_CANVAS_HEIGHT - h - 7.5;
+
+          tmCtx.drawImage(danImage, x, y, w, h);
+          tmEnableDownload();
+        };
+
+        danImage.onerror = () =>
+          tmHandleError('此段位显示暂无素材。');
+
+        danImage.src =
+          `img/TitleMaker/dan-i/${danLevel}-${frameColor}${passColor}.png`;
+      }
+
+      function tmEnableDownload() {
+        tmImageDrawn = true;
+        tmDownloadButton.disabled = false;
+      }
+
+      function tmHandleError(msg) {
+        alert(msg);
+
+        tmImageDrawn = false;
+        tmDownloadButton.disabled = true;
+
+        tmCtx.clearRect(0, 0, TM_CANVAS_WIDTH, TM_CANVAS_HEIGHT);
+      }
+
+      function tmHandleDownload() {
+        if (!tmImageDrawn) {
+          alert('尚未生成称号');
+          return;
+        }
+
+        tmCanvas.toBlob(blob => {
+          if (!blob) {
+            alert('图片生成失败');
+            return;
+          }
+
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+
+          link.href = url;
+          link.download = 'nameplate.png';
+
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+
+          setTimeout(() => {
+            URL.revokeObjectURL(url);
+          }, 1000);
+        }, 'image/png');
+      }
+
       /* ==================== [JS-23] 按地址进入初始页面 ====================
          必须放在整个 IIFE 的最末尾：第 4 页（歌曲名牌）会读
          nameplateImages / nameplateLoaded，而它们在 [JS-21] 里才声明。
@@ -13937,7 +14485,7 @@ if (miniBadgeComboInput) {
     })();
   </script>
   <!-- ============================================================
-       [JS-24] 页面六：段位图生成
+       [JS-24] 页面七：段位图生成
        独立作用域：这里只读写自己的编辑器/画布，不碰谱面那套状态。
        画布按原 /段位 图的结构复刻：1512 宽、441 页眉、每行 140、
        行内 120 高，左侧段位名 + 右侧三首课题曲。
