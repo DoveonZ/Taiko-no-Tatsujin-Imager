@@ -1706,17 +1706,82 @@
       color: #a99b89;
     }
     @media (max-width: 900px) {
+      #daniPage {
+        grid-template-areas:
+          'header'
+          'dani' !important;
+      }
       #daniPage .dani-workbench {
         grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      /* 移动端顺序：页面标题 → 预览图 → 编辑区。 */
+      #daniPage .dani-preview-panel {
+        order: 1;
+      }
+      #daniPage .dani-editor {
+        order: 2;
       }
     }
     @media (max-width: 560px) {
-      .dani-songs {
-        grid-template-columns: 1fr;
+      #daniPage {
+        padding: 10px 8px;
+      }
+      #daniPage .dani-workbench {
+        gap: 10px;
+      }
+      .dani-panel {
+        padding: 10px;
+      }
+      .dani-row-card {
+        padding: 6px;
+        gap: 6px;
+      }
+      .dani-row-head {
+        gap: 4px;
+      }
+      /* 手机上优先把宽度留给行标题输入框，序号可由拖拽手柄代替。 */
+      .dani-row-no {
+        display: none;
       }
       .dani-row-color {
         flex-basis: 96px;
         width: 96px;
+      }
+      /* 三首歌始终并排；纵向空间不够时让每个歌曲卡片内部的选择框上下叠。 */
+      .dani-songs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .dani-song {
+        padding: 3px;
+        gap: 4px;
+        border-top-width: 4px;
+      }
+      .dani-song-label {
+        gap: 2px;
+        font-size: 0.62rem;
+      }
+      .dani-song-meta {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      .dani-row-card input,
+      .dani-row-card select {
+        height: 30px;
+        padding: 0 2px;
+        font-size: 0.68rem;
+      }
+      .dani-drag-handle {
+        width: 14px;
+        height: 20px;
+        font-size: 0.78rem;
+      }
+      .dani-preview-panel {
+        padding: 10px;
+      }
+      .dani-preview-scroll {
+        padding: 6px;
       }
       .dani-song.dani-drop-before {
         box-shadow: 0 -4px 0 0 var(--accent);
