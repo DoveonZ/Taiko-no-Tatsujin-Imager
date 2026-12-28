@@ -1556,7 +1556,7 @@
       }
     }
     /* ============================================================
-       [CSS-06] 页面七：段位图生成（编辑器 / 预览）
+       [CSS-06] 页面六：段位图生成（编辑器 / 预览）
        ============================================================ */
     #daniPage {
       grid-template-columns: 1fr;
@@ -1952,14 +1952,14 @@
   <div id="sidebar" class="sidebar">
     <!-- 七个页面，序号 1~7：地址栏 #1..#7（或 ?page=N）可直接进入。
          1 = ox 模式（谱面图生成），2 = tja 模式，两者共用 #appContainer，
-         靠 tjaModeActive 切换显示哪一套 UI；7 = 自制段位图。 -->
+         靠 tjaModeActive 切换显示哪一套 UI；6 = 自制段位图，7 = 称号生成。 -->
     <button class="sidebar-menu-btn active" data-page="1">1 谱面图生成</button>
     <button class="sidebar-menu-btn" data-page="2">2 tja-tools</button>
     <button class="sidebar-menu-btn" data-page="3">3 练习谱生成</button>
     <button class="sidebar-menu-btn" data-page="4">4 歌曲名牌</button>
-    <button class="sidebar-menu-btn" data-page="5">5 称号生成</button>
-    <button class="sidebar-menu-btn" data-page="6">6 Note皮肤生成</button>
-    <button class="sidebar-menu-btn" data-page="7">7 段位图生成</button>
+    <button class="sidebar-menu-btn" data-page="5">5 Note皮肤生成</button>
+    <button class="sidebar-menu-btn" data-page="6">6 段位图生成</button>
+    <button class="sidebar-menu-btn" data-page="7">7 称号生成</button>
     <a href="https://taiko.donders.work/" target="_blank" rel="noopener noreferrer" class="sidebar-menu-btn" style="text-decoration:none; display:block;">更多工具</a>
   </div>
   <!-- ============================================================
@@ -2276,7 +2276,7 @@
   </div>
 
   <!-- ============================================================
-       [HTML-08] 页面五：称号生成（TitleMaker）
+       [HTML-08] 页面七：称号生成（TitleMaker）
        来源：https://github.com/VEDA0013391/TitleMaker
        文案已按校对表本地化；素材在 img/TitleMaker/，字体在 Font/。
        ============================================================ -->
@@ -2400,7 +2400,7 @@
   </div>
 
   <!-- ============================================================
-       [HTML-05] 页面六：Note皮肤生成
+       [HTML-05] 页面五：Note皮肤生成
        ============================================================ -->
   <div class="app-container layout-ox" id="noteSkinPage" style="display:none;">
     <div class="app-header">
@@ -2491,7 +2491,7 @@
   </div>
 </div>
   <!-- ============================================================
-       [HTML-07] 页面七：段位图生成（自制历代段位课题图）
+       [HTML-07] 页面六：段位图生成（自制历代段位课题图）
        ============================================================ -->
   <div class="app-container" id="daniPage" style="display:none;">
     <div class="app-header">
@@ -13088,7 +13088,7 @@ function openImagePreview(canvas) {
       sidebarToggle.addEventListener('click', () => {
         sidebar.classList.toggle('open');
       });
-      /* 「Note皮肤生成」侧边栏项现由页面路由直接进第 6 页，
+      /* 「Note皮肤生成」侧边栏项现由页面路由直接进第 5 页，
          不再单独弹版本窗（否则会和路由跳页同时发生）。
          版本窗仍由 btnTNDE 等入口打开。 */
 
@@ -13102,11 +13102,11 @@ function openImagePreview(canvas) {
           }
       });
 
-      /* 选择版本后进入独立页面（第 6 页） */
+      /* 选择版本后进入独立页面（第 5 页） */
       btnTNDE.addEventListener('click', () => {
           noteSkinVersionPicked = true;
           noteSkinVersionModal.style.display = 'none';
-          goToPage(6);
+          goToPage(5);
           // 构建网格（已建过则保留用户上传替换过的格子）
           ensureNoteSkinGrid();
       });
@@ -13243,8 +13243,8 @@ function openImagePreview(canvas) {
          七个页面，地址栏 #1..#7（或 ?page=N）可直接进入：
            1 谱面图生成（ox 模式）   2 tja-tools（tja 模式）
            3 练习谱生成              4 歌曲名牌（含 Combo 徽章）
-           5 称号生成                6 Note皮肤生成
-           7 段位图生成
+           5 Note皮肤生成            6 段位图生成
+           7 称号生成
          1 和 2 共用 #appContainer，靠 tjaModeActive 决定显示哪一套 UI，
          所以「页面即模式」，不再需要单独的切换按钮。 */
       const PAGE_MAP = {
@@ -13252,9 +13252,9 @@ function openImagePreview(canvas) {
         '2': { el: taikoPage, title: 'tja-tools' },
         '3': { el: exercisePage, title: '练习谱生成' },
         '4': { el: nameplatePage, title: '歌曲名牌' },
-        '5': { el: titlePage, title: '称号生成' },
-        '6': { el: noteSkinPage, title: 'Note皮肤生成' },
-        '7': { el: daniPage, title: '段位图生成' }
+        '5': { el: noteSkinPage, title: 'Note皮肤生成' },
+        '6': { el: daniPage, title: '段位图生成' },
+        '7': { el: titlePage, title: '称号生成' }
       };
       let currentPageId = '1';
       /* 第 4 页「等名牌图片就绪」的轮询句柄（模块级，避免重复挂定时器） */
@@ -13342,7 +13342,7 @@ function openImagePreview(canvas) {
           tjaContentEdited = false;
           updateTjaModeUI();
         }
-        [taikoPage, exercisePage, nameplatePage, titlePage, noteSkinPage, daniPage].forEach(p => {
+        [taikoPage, exercisePage, nameplatePage, noteSkinPage, daniPage, titlePage].forEach(p => {
           if (p) p.style.display = (p === conf.el) ? '' : 'none';
         });
         document.title = conf.title + ' - 太鼓之达人图像生成器';
@@ -13371,24 +13371,24 @@ function openImagePreview(canvas) {
             }, 100);
           }
         }
-        /* 第 5 页（称号生成）：首次进入时加载 TitleMaker 的四个字体。
-           字体加载完之前「生成」按钮保持禁用，避免用回退字体画出不一样的图。 */
-        if (id === '5') {
-          tmLoadFonts();
-        }
-        /* 第 6 页（Note皮肤生成）：版本窗若还开着就收起，网格没建过就建一次。
+        /* 第 5 页（Note皮肤生成）：版本窗若还开着就收起，网格没建过就建一次。
            这里以前什么都不做，于是从侧边栏或地址进本页只有一片空白 ——
            唯独 buildNoteSkinGrid() 的调用藏在版本窗里的 btnTNDE 上，
            而那个按钮自己就在窗里，没人打得开它。 */
-        if (id === '6') {
+        if (id === '5') {
           noteSkinVersionModal.style.display = 'none';
           ensureNoteSkinGrid();
         }
-        /* 第 7 页（段位图生成）的编辑器在页面末尾的独立脚本里初始化。
+        /* 第 6 页（段位图生成）的编辑器在页面末尾的独立脚本里初始化。
            初始化完成前 window.renderDaniPage 还不存在，此时跳过即可；
            该脚本会在自己加载完成后主动补画一次。 */
-        if (id === '7' && typeof window.renderDaniPage === 'function') {
+        if (id === '6' && typeof window.renderDaniPage === 'function') {
           window.renderDaniPage();
+        }
+        /* 第 7 页（称号生成）：首次进入时加载 TitleMaker 的四个字体。
+           字体加载完之前「生成」按钮保持禁用，避免用回退字体画出不一样的图。 */
+        if (id === '7') {
+          tmLoadFonts();
         }
         sidebar.classList.remove('open');
         render();
@@ -13432,10 +13432,10 @@ function openImagePreview(canvas) {
         if (!btn.dataset.page) return;
         btn.addEventListener('click', () => {
           const id = btn.dataset.page || '1';
-          /* 第 6 页（Note皮肤生成）要先选模拟器版本。版本窗的唯一入口就在这里：
+          /* 第 5 页（Note皮肤生成）要先选模拟器版本。版本窗的唯一入口就在这里：
              btnTNDE 在窗内，靠它自己是永远打不开的，侧边栏必须负责弹窗。
              选过一次后不再拦，直接进页面（回来时不再打扰）。 */
-          if (id === '6' && !noteSkinVersionPicked) {
+          if (id === '5' && !noteSkinVersionPicked) {
             noteSkinVersionModal.style.display = 'flex';
             return;
           }
@@ -14225,7 +14225,7 @@ if (miniBadgeComboInput) {
       let tmFontsReady = false;
       let tmFontsPromise = null;
 
-      /* 字体加载：进入第 5 页时才加载（tmLoadFonts 由 applyPageLayout 调用，
+      /* 字体加载：进入第 7 页时才加载（tmLoadFonts 由 applyPageLayout 调用，
          不会拖慢其它页面的首屏）。加载完之前「生成」按钮保持禁用。 */
       function tmLoadFonts() {
         if (tmFontsReady) return Promise.resolve();
@@ -14485,7 +14485,7 @@ if (miniBadgeComboInput) {
     })();
   </script>
   <!-- ============================================================
-       [JS-24] 页面七：段位图生成
+       [JS-24] 页面六：段位图生成
        独立作用域：这里只读写自己的编辑器/画布，不碰谱面那套状态。
        画布按原 /段位 图的结构复刻：1512 宽、441 页眉、每行 140、
        行内 120 高，左侧段位名 + 右侧三首课题曲。
