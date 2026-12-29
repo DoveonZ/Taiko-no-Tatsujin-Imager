@@ -1648,6 +1648,58 @@
       padding: 0 12px;
       font-size: 0.82rem;
     }
+    .dani-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 4px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .dani-switch input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      opacity: 0;
+    }
+    .dani-switch-track {
+      position: relative;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 18px;
+      border-radius: 9px;
+      background: #d8cfc2;
+      transition: background 0.2s;
+    }
+    .dani-switch-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      transition: transform 0.2s;
+    }
+    .dani-switch input:checked + .dani-switch-track {
+      background: var(--accent);
+    }
+    .dani-switch input:checked + .dani-switch-track::after {
+      transform: translateX(14px);
+    }
+    .dani-switch input:focus-visible + .dani-switch-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
     .dani-tip {
       margin-top: 8px;
       font-size: 0.74rem;
@@ -1802,6 +1854,17 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
       gap: 5px;
+    }
+    .dani-song-extra {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .dani-song-extra-label {
+      font-size: 0.62rem;
+      font-weight: 600;
+      line-height: 1.15;
+      color: #a99b89;
     }
     .dani-row-card.dani-dragging,
     .dani-song.dani-dragging {
@@ -2536,6 +2599,11 @@
             <button class="btn" id="daniImportText" type="button" title="从 JSON 文本导入配置">导入文本</button>
             <button class="btn" id="daniReset" type="button">恢复示例</button>
             <button class="btn" id="daniClear" type="button">清空行</button>
+            <label class="dani-switch" title="打开后可为每首歌添加第二个难度">
+              <input type="checkbox" id="daniDoubleDiff" />
+              <span class="dani-switch-track"></span>
+              <span>异难度双打</span>
+            </label>
             <input type="file" id="daniImportFile" accept=".json,.txt,application/json,text/plain" style="display:none" />
           </div>
         </div>
@@ -14773,10 +14841,16 @@ if (miniBadgeComboInput) {
     ];
     const DANI_EXAMPLE_STATE = {
       title: '段位道场虹2026版课题曲',
+      doubleDiff: false,
       rows: DANI_EXAMPLE_ROWS.map(([rowTitle, color, songList]) => ({
         title: rowTitle,
         color,
-        songs: songList.map(([songTitle, diff, genre]) => ({ title: songTitle, diff, genre }))
+        songs: songList.map(([songTitle, diff, genre]) => ({
+          title: songTitle,
+          diff,
+          diff2: '',
+          genre
+        }))
       }))
     };
 
@@ -14788,6 +14862,7 @@ if (miniBadgeComboInput) {
       exportText: document.getElementById('daniExportText'),
       importText: document.getElementById('daniImportText'),
       importFile: document.getElementById('daniImportFile'),
+      doubleDiff: document.getElementById('daniDoubleDiff'),
       reset: document.getElementById('daniReset'),
       clear: document.getElementById('daniClear'),
       download: document.getElementById('daniDownload'),
@@ -14821,15 +14896,19 @@ if (miniBadgeComboInput) {
 
     function cloneDaniExample() {
       const state = JSON.parse(JSON.stringify(DANI_EXAMPLE_STATE));
+      state.doubleDiff = false;
       state.rows.forEach(row => { row.colorManualTitle = ''; });
       return state;
     }
 
     function normalizeDaniSong(raw) {
       const song = raw && typeof raw === 'object' ? raw : {};
+      const diff = daniSafeKey(song.diff, DANI_DIFF_BY_KEY, 'Mania');
+      const diff2 = daniSafeKey(song.diff2, DANI_DIFF_BY_KEY, '');
       return {
         title: typeof song.title === 'string' ? song.title.slice(0, 120) : '',
-        diff: daniSafeKey(song.diff, DANI_DIFF_BY_KEY, 'Mania'),
+        diff,
+        diff2: diff2 === diff ? '' : diff2,
         genre: normalizeDaniGenre(song.genre)
       };
     }
@@ -14852,6 +14931,7 @@ if (miniBadgeComboInput) {
       if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) return fallback;
       return {
         title: typeof raw.title === 'string' ? raw.title.slice(0, 80) : fallback.title,
+        doubleDiff: raw.doubleDiff === true,
         rows: raw.rows.slice(0, DANI_MAX_ROWS).map(normalizeDaniRow)
       };
     }
@@ -14923,6 +15003,19 @@ if (miniBadgeComboInput) {
       ).join('');
     }
 
+    function buildDaniDiff2Options(selected, firstDiff) {
+      const chosen = selected && selected !== firstDiff ? selected : '';
+      const options = ['<option value=""' + (chosen ? '' : ' selected') + '>无</option>'];
+      DANI_DIFFS.forEach(item => {
+        if (item.key === firstDiff) return;
+        options.push(
+          '<option value="' + item.key + '"' + (item.key === chosen ? ' selected' : '') + '>' +
+          daniEscapeHtml(item.label) + '</option>'
+        );
+      });
+      return options.join('');
+    }
+
     function renderDaniEditor() {
       if (!daniState.rows.length) {
         daniEls.rowList.innerHTML = '<div class="dani-empty">还没有行。点击上方「＋ 新增一行」开始制作自己的段位图。</div>';
@@ -14944,6 +15037,14 @@ if (miniBadgeComboInput) {
                 '<select data-field="diff" aria-label="难度">' + buildDaniDiffOptions(song.diff) + '</select>' +
                 '<select data-field="genre" aria-label="分区">' + buildDaniOptions(DANI_GENRES, song.genre) + '</select>' +
               '</div>' +
+              (daniState.doubleDiff
+                ? '<div class="dani-song-extra">' +
+                    '<span class="dani-song-extra-label">第二难度</span>' +
+                    '<select data-field="diff2" aria-label="第二难度（可选）">' +
+                      buildDaniDiff2Options(song.diff2, song.diff) +
+                    '</select>' +
+                  '</div>'
+                : '') +
             '</div>';
         }).join('');
         return '' +
@@ -14970,7 +15071,7 @@ if (miniBadgeComboInput) {
     }
 
     function newDaniSong() {
-      return { title: '', diff: 'Mania', genre: 'namco' };
+      return { title: '', diff: 'Mania', diff2: '', genre: 'namco' };
     }
 
     function measureDaniText(ctx, text, size, strokeWidth) {
@@ -15073,9 +15174,21 @@ if (miniBadgeComboInput) {
           );
         }
 
-        const diff = DANI_DIFF_BY_KEY[song.diff];
-        if (diff && daniImages[diff.key]) {
-          ctx.drawImage(daniImages[diff.key], x + 183, y + 70);
+        const diffKeys = [song.diff];
+        if (daniState.doubleDiff && song.diff2) diffKeys.push(song.diff2);
+        const diffImages = diffKeys
+          .map(key => (DANI_DIFF_BY_KEY[key] ? daniImages[key] : null))
+          .filter(image => !!image);
+        if (diffImages.length === 1) {
+          ctx.drawImage(diffImages[0], x + 183, y + 70);
+        } else if (diffImages.length > 1) {
+          const iconWidth = 74;
+          const gap = 8;
+          const totalWidth = diffImages.length * iconWidth + (diffImages.length - 1) * gap;
+          const startX = Math.round(x + (440 - totalWidth) / 2);
+          diffImages.forEach((image, index) => {
+            ctx.drawImage(image, startX + index * (iconWidth + gap), y + 70);
+          });
         }
 
         x += 444;
@@ -15160,6 +15273,7 @@ if (miniBadgeComboInput) {
       if (!rowCard) return;
       const row = daniState.rows[Number(rowCard.dataset.row)];
       if (!row) return;
+      let refreshEditor = false;
 
       if (field === 'rowTitle') {
         row.title = target.value;
@@ -15178,12 +15292,18 @@ if (miniBadgeComboInput) {
           song.title = target.value;
         } else if (field === 'diff') {
           song.diff = daniSafeKey(target.value, DANI_DIFF_BY_KEY, 'Mania');
+          if (song.diff2 === song.diff) song.diff2 = '';
+          refreshEditor = daniState.doubleDiff;
+        } else if (field === 'diff2') {
+          const nextDiff2 = target.value ? daniSafeKey(target.value, DANI_DIFF_BY_KEY, '') : '';
+          song.diff2 = nextDiff2 === song.diff ? '' : nextDiff2;
         } else if (field === 'genre') {
           song.genre = normalizeDaniGenre(target.value);
           songCard.style.setProperty('--song-color', DANI_GENRES[song.genre].color);
         }
       }
 
+      if (refreshEditor) renderDaniEditor();
       renderDani();
       scheduleSaveDaniState();
     }
@@ -15293,6 +15413,7 @@ if (miniBadgeComboInput) {
       if (daniState.rows.length && !confirm('恢复为示例内容？当前编辑会被覆盖。')) return;
       daniState = cloneDaniExample();
       daniEls.titleInput.value = daniState.title;
+      daniEls.doubleDiff.checked = daniState.doubleDiff;
       renderDaniEditor();
       renderDani();
       saveDaniStateNow();
@@ -15359,16 +15480,21 @@ if (miniBadgeComboInput) {
       const rows = daniState.rows.map(row => {
         const item = { title: row.title, color: row.color };
         if (row.colorManualTitle) item.colorManualTitle = row.colorManualTitle;
-        item.songs = row.songs.map(song => ({
-          title: song.title,
-          diff: song.diff,
-          genre: song.genre
-        }));
+        item.songs = row.songs.map(song => {
+          const exportedSong = {
+            title: song.title,
+            diff: song.diff
+          };
+          if (song.diff2) exportedSong.diff2 = song.diff2;
+          exportedSong.genre = song.genre;
+          return exportedSong;
+        });
         return item;
       });
       const payload = {
         format: 'taiko-dani-editor',
         version: 1,
+        doubleDiff: daniState.doubleDiff,
         title: daniState.title,
         rows
       };
@@ -15399,6 +15525,7 @@ if (miniBadgeComboInput) {
       }
       daniState = normalizeDaniState(parsed);
       daniEls.titleInput.value = daniState.title;
+      daniEls.doubleDiff.checked = daniState.doubleDiff;
       renderDaniEditor();
       renderDani();
       saveDaniStateNow();
@@ -15435,6 +15562,7 @@ if (miniBadgeComboInput) {
     function initDaniEditor() {
       daniState = loadDaniState();
       daniEls.titleInput.value = daniState.title;
+      daniEls.doubleDiff.checked = daniState.doubleDiff;
       renderDaniEditor();
 
       daniEls.titleInput.addEventListener('input', () => {
@@ -15459,6 +15587,12 @@ if (miniBadgeComboInput) {
       daniEls.reset.addEventListener('click', restoreDaniExample);
       daniEls.clear.addEventListener('click', clearDaniRows);
       daniEls.download.addEventListener('click', downloadDaniPng);
+      daniEls.doubleDiff.addEventListener('change', () => {
+        daniState.doubleDiff = daniEls.doubleDiff.checked;
+        renderDaniEditor();
+        renderDani();
+        scheduleSaveDaniState();
+      });
 
       daniEls.rowList.addEventListener('input', event => {
         if (event.target && event.target.tagName === 'SELECT') return;
